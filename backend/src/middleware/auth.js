@@ -5,8 +5,13 @@ const { tienePermiso } = require('../utils/permisos');
 
 // Rutas que siguen accesibles aunque el token traiga debe_cambiar_password
 // -- sin esto el usuario quedaria atrapado sin poder ni cambiar su propia
-// contrasena ni cerrar sesion.
-const RUTAS_EXENTAS_CAMBIO_PASSWORD = ['/api/auth/password', '/api/auth/me'];
+// contrasena ni cerrar sesion. /api/menu y /api/mis-permisos tambien tienen
+// que quedar exentas: authGuard (frontend) las pide ANTES de dejar entrar a
+// cualquier ruta del shell (incluida la pantalla que fuerza el cambio de
+// contrasena, ver LayoutComponent.cambioPasswordObligatorio) -- si se
+// bloquean aca, el guard nunca deja pasar y el usuario se queda atascado en
+// el login sin ver siquiera el formulario de cambio de contrasena.
+const RUTAS_EXENTAS_CAMBIO_PASSWORD = ['/api/auth/password', '/api/auth/me', '/api/menu', '/api/mis-permisos'];
 
 async function requireAuth(req, res, next) {
   const header = req.headers.authorization || '';

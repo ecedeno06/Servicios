@@ -178,7 +178,14 @@ export class LoginComponent {
     this.cargando.set(true);
     this.error.set(null);
     this.auth.seleccionarEmpresa(empresaId).subscribe({
-      next: () => this.irDespuesDeLogin(),
+      next: () => {
+        // Se apaga aca (y no solo en el error) porque la navegacion que
+        // sigue puede terminar cancelada por un guard (ej. authGuard) sin
+        // destruir este componente -- sin esto el boton se quedaba
+        // "Ingresando..." para siempre en ese caso, sin ningun error visible.
+        this.cargando.set(false);
+        this.irDespuesDeLogin();
+      },
       error: (err) => {
         this.cargando.set(false);
         this.error.set(err?.error?.mensaje || 'No se pudo seleccionar la empresa');
