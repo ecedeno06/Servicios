@@ -1045,21 +1045,18 @@ textarea.input { resize: vertical; min-height: 60px; }
 }
 .auth-pill-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--teal-500); flex-shrink: 0; }
 
-/* Panel visual decorativo (sin foto/estadisticas inventadas): ilustracion
-   abstracta propia + 3 badges flotantes con capacidades reales de la app
-   (sin numeros de marketing). */
+/* Panel visual decorativo (sin estadisticas/textos inventados): imagen de
+   portada + 3 badges flotantes con capacidades reales de la app (sin
+   numeros de marketing). */
 .auth-showcase {
   position: relative;
   border-radius: 20px;
   overflow: hidden;
   border: 1px solid var(--slate-800);
-  background: radial-gradient(circle at 70% 30%, rgba(20, 184, 166, 0.16), transparent 60%), var(--slate-900);
+  background: var(--slate-900);
   min-height: 260px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
-.auth-showcase-art { width: 180px; height: 180px; color: var(--teal-500); opacity: 0.8; }
+.auth-showcase-art { display: block; width: 100%; height: 100%; min-height: 260px; object-fit: cover; }
 .auth-float {
   position: absolute;
   display: flex;
