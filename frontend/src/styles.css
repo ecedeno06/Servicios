@@ -1120,6 +1120,19 @@ textarea.input { resize: vertical; min-height: 60px; }
 .auth-card .input { padding: 11px 13px; font-size: 14.5px; }
 .auth-card .btn { padding: 12px 16px; font-size: 14.5px; }
 
+/* Pantallas de poca altura (ej. laptops 1366x768): compacta espacios para
+   que todo (incluido el pie de pagina) entre sin scroll. */
+@media (max-height: 820px) {
+  .auth-main { padding: 14px 24px; }
+  .auth-main-inner { gap: 28px; }
+  .auth-hero { gap: 10px; }
+  .auth-showcase, .auth-showcase-art { min-height: 160px; }
+  .auth-trust { padding-top: 8px; }
+  .auth-card { padding: 24px 32px; }
+  .auth-card h1 { font-size: 22px; }
+  .auth-footer { padding: 8px 24px; }
+}
+
 .auth-footer {
   border-top: 1px solid var(--slate-800);
   padding: 16px 24px;
