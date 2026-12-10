@@ -120,4 +120,78 @@ export class ReporteEquiposExcelService {
     a.remove();
     URL.revokeObjectURL(url);
   }
+
+  // Export directo de una seleccion puntual de filas (checkbox por fila en
+  // la pantalla de Equipos Asignados) -- sin encabezado de "Periodo"/filtro
+  // de fecha, a diferencia de descargar() que es para el reporte formal.
+  async descargarSeleccion(
+    equipos: EquipoAsignado[],
+    textoVidaUtil: (e: EquipoAsignado) => string,
+    etiquetaEstado: (e: EquipoAsignado) => string,
+    empresa?: { nombre?: string | null }
+  ): Promise<void> {
+    const ExcelJS = await cargarExcelJs();
+    const libro = new ExcelJS.Workbook();
+
+    const hoja = libro.addWorksheet('Equipos');
+    hoja.columns = [
+      { key: 'categoria', width: 18 },
+      { key: 'marcaModelo', width: 26 },
+      { key: 'estado', width: 14 },
+      { key: 'asignadoA', width: 20 },
+      { key: 'entrada', width: 14 },
+      { key: 'vidaUtil', width: 14 },
+      { key: 'cpu', width: 16 },
+      { key: 'ram', width: 10 },
+      { key: 'disk', width: 10 },
+      { key: 'mac', width: 26 },
+      { key: 'proveedor', width: 18 },
+    ];
+
+    const filaTitulo = hoja.addRow(['EQUIPOS ASIGNADOS']);
+    hoja.mergeCells(filaTitulo.number, 1, filaTitulo.number, COLUMNAS_EQUIPOS - 1);
+    filaTitulo.font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
+    filaTitulo.alignment = { vertical: 'middle', horizontal: 'center' };
+    filaTitulo.height = 22;
+    filaTitulo.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E78' } };
+
+    if (empresa?.nombre) {
+      const filaEmpresa = hoja.addRow([`Empresa: ${empresa.nombre}`]);
+      hoja.mergeCells(filaEmpresa.number, 1, filaEmpresa.number, COLUMNAS_EQUIPOS - 1);
+      filaEmpresa.font = { bold: true };
+    }
+    hoja.addRow([]);
+
+    const encabezado = hoja.addRow(['Categoria', 'Marca / Modelo', 'Estado', 'Asignado a', 'Entrada', 'Vida util', 'CPU', 'RAM', 'Disk', 'MAC', 'Proveedor']);
+    estilarEncabezado(encabezado);
+
+    equipos.forEach((e) => {
+      hoja.addRow({
+        categoria: e.categoria_nombre,
+        marcaModelo: `${e.marca} ${e.modelo}`,
+        estado: etiquetaEstado(e),
+        asignadoA: e.asignada_a || '-',
+        entrada: formatearFecha(e.fecha_entrada),
+        vidaUtil: textoVidaUtil(e),
+        cpu: e.procesador_nombre || '-',
+        ram: e.memoria_ram || '-',
+        disk: e.disco_duro || '-',
+        mac: textoMac(e),
+        proveedor: e.proveedor_nombre || '-',
+      });
+    });
+
+    const buffer = await libro.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const hoy = new Date();
+    const fechaArchivo = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+    a.download = `equipos-asignados_seleccion_${fechaArchivo}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 }

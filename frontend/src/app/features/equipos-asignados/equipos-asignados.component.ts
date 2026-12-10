@@ -11,6 +11,7 @@ import { ProcesadoresService } from '../../core/services/procesadores.service';
 import { ProveedoresService } from '../../core/services/proveedores.service';
 import { ChecklistsService } from '../../core/services/checklists.service';
 import { ChecklistEquipoPdfService, ChecklistPdfData } from '../../core/services/checklist-equipo-pdf.service';
+import { ReporteEquiposExcelService } from '../../core/services/reporte-equipos-excel.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Categoria, ChecklistItem, EquipoAsignado, EquipoChecklistEjecucion, EquipoChecklistEjecucionDetalle, EquipoChecklistItem, EstadoEquipo, ImagenServicioProveedor, MovimientoEquipo, Procesador, Producto, Proveedor } from '../../core/models/models';
 import { MultiSelectFilterComponent } from '../../core/components/multi-select-filter/multi-select-filter.component';
@@ -206,6 +207,42 @@ export class EquiposAsignadosComponent implements OnInit {
   filtroMac = signal<Set<string>>(new Set());
   filtroProveedor = signal<Set<string>>(new Set());
   filtroNoFactura = signal<Set<string>>(new Set());
+
+  // Checkbox por fila para exportar a Excel solo la seleccion puntual del
+  // usuario (independiente de los filtros de columna -- el checkbox de
+  // encabezado solo selecciona/deselecciona lo que esta visible en ese momento).
+  seleccionados = signal<Set<string>>(new Set());
+  generandoExcelSeleccion = signal(false);
+
+  todosSeleccionados = computed(() => {
+    const filas = this.equiposFiltrados();
+    return filas.length > 0 && filas.every((e) => this.seleccionados().has(e.id));
+  });
+
+  toggleSeleccion(id: string): void {
+    const set = new Set(this.seleccionados());
+    if (set.has(id)) set.delete(id); else set.add(id);
+    this.seleccionados.set(set);
+  }
+
+  toggleSeleccionarTodos(): void {
+    if (this.todosSeleccionados()) {
+      this.seleccionados.set(new Set());
+    } else {
+      this.seleccionados.set(new Set(this.equiposFiltrados().map((e) => e.id)));
+    }
+  }
+
+  generarExcelSeleccion(): void {
+    const seleccion = this.equipos().filter((e) => this.seleccionados().has(e.id));
+    if (!seleccion.length) return;
+    this.generandoExcelSeleccion.set(true);
+    const empresa = this.auth.empresaActiva();
+    this.excelSrv
+      .descargarSeleccion(seleccion, (e) => this.textoVidaUtil(e), (e) => this.etiquetaEstado(e.estado), { nombre: empresa?.empresa_nombre })
+      .catch(() => this.toast.error('No se pudo generar el Excel.'))
+      .finally(() => this.generandoExcelSeleccion.set(false));
+  }
 
   hayFiltros = computed(() => !!(
     this.busquedaGeneral() ||
@@ -414,6 +451,7 @@ export class EquiposAsignadosComponent implements OnInit {
     private sanitizer: DomSanitizer,
     private checklistsSrv: ChecklistsService,
     private checklistPdfSrv: ChecklistEquipoPdfService,
+    private excelSrv: ReporteEquiposExcelService,
     public auth: AuthService,
     private toast: ToastService,
     private confirmPasswordSrv: ConfirmPasswordService,

@@ -51,6 +51,15 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
     </button>
     @if (hayFiltros()) { <button class="btn btn-outline btn-sm" (click)="limpiarFiltros()">Limpiar filtros</button> }
+    <button
+      type="button"
+      class="btn btn-outline btn-sm"
+      [disabled]="seleccionados().size === 0 || generandoExcelSeleccion()"
+      [title]="seleccionados().size === 0 ? 'Marca al menos un equipo con el checkbox de la tabla' : 'Descargar los equipos marcados'"
+      (click)="generarExcelSeleccion()"
+    >
+      {{ generandoExcelSeleccion() ? 'Generando...' : 'Generar Excel' + (seleccionados().size ? ' (' + seleccionados().size + ')' : '') }}
+    </button>
   </div>
 </div>
 
@@ -58,6 +67,9 @@
   <table class="data-table">
     <thead>
       <tr>
+        <th style="width: 34px;">
+          <input type="checkbox" [checked]="todosSeleccionados()" (change)="toggleSeleccionarTodos()" title="Seleccionar todo lo filtrado" aria-label="Seleccionar todo lo filtrado" />
+        </th>
         <th>
           <span class="th-sortable" (click)="ordenarPor('categoria')">Categoria <span class="orden-icono">{{ iconoOrden('categoria') }}</span></span>
           <app-multi-select-filter [valores]="valoresCategoria()" [seleccionados]="filtroCategoria()" (seleccionadosChange)="filtroCategoria.set($event)" />
@@ -118,6 +130,9 @@
     <tbody>
       @for (e of equiposFiltrados(); track e.id) {
         <tr class="row-clickable" [class.row-selected]="seleccionado()?.id === e.id" [attr.data-equipo-id]="e.id" tabindex="-1" (click)="seleccionar(e)">
+          <td (click)="$event.stopPropagation()">
+            <input type="checkbox" [checked]="seleccionados().has(e.id)" (change)="toggleSeleccion(e.id)" aria-label="Seleccionar equipo" />
+          </td>
           <td>
             <span class="flex items-center gap-6">
               <button type="button" class="info-icon-btn" title="Ver observación e histórico" aria-label="Ver observación e histórico" (click)="abrirModalInfoEquipo($event, e)">
@@ -161,7 +176,7 @@
           </td>
         </tr>
       } @empty {
-        <tr><td colspan="12"><div class="empty-state">{{ hayFiltros() ? 'Ningun equipo coincide con los filtros.' : 'No hay equipos registrados.' }}</div></td></tr>
+        <tr><td colspan="13"><div class="empty-state">{{ hayFiltros() ? 'Ningun equipo coincide con los filtros.' : 'No hay equipos registrados.' }}</div></td></tr>
       }
     </tbody>
   </table>
