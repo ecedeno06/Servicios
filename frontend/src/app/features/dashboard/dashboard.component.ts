@@ -225,6 +225,13 @@ export class DashboardComponent implements OnInit {
     return { texto: 'Vigente', clase: 'badge-green' };
   }
 
+  // Mismo formato de ID corto que usa Equipos Asignados (primeros 8
+  // caracteres del UUID, en mayusculas) -- para poder ubicar el equipo
+  // exacto desde este widget sin tener que abrir el modal de cada fila.
+  idCorto(id: string): string {
+    return id.slice(0, 8).toUpperCase();
+  }
+
   descripcionMovimiento(m: MovimientoEquipoReciente): string {
     const cambioEstado = m.estado_anterior && m.estado_anterior !== m.estado_nuevo;
     const cambioAsignacion = m.asignada_a !== m.asignada_a_anterior;

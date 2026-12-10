@@ -97,7 +97,7 @@
         @for (m of actividadReciente(); track m.id) {
           <div class="activity-item">
             <div class="activity-main">
-              <span class="activity-equipo">{{ m.equipo_marca }} {{ m.equipo_modelo }}</span>
+              <span class="activity-equipo">{{ m.equipo_marca }} {{ m.equipo_modelo }} <span class="activity-id">&middot; {{ idCorto(m.equipo_asignado_id) }}</span></span>
               <span class="activity-fecha">{{ m.fecha_cambio | date:'dd/MM HH:mm' }}</span>
             </div>
             <div class="activity-desc">{{ descripcionMovimiento(m) }}</div>

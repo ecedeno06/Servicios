@@ -101,5 +101,6 @@
 .activity-item { border-left: 2px solid var(--teal-500); padding-left: 10px; }
 .activity-main { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .activity-equipo { font-size: 13px; font-weight: 600; color: var(--text-heading); }
+.activity-id { font-size: 11px; font-weight: 500; color: var(--text-muted); }
 .activity-fecha { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
 .activity-desc { font-size: 12px; color: var(--text-muted); }

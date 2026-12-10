@@ -146,10 +146,11 @@ export class ReporteEquiposExcelService {
       { key: 'disk', width: 10 },
       { key: 'mac', width: 26 },
       { key: 'proveedor', width: 18 },
+      { key: 'pais', width: 18 },
     ];
 
     const filaTitulo = hoja.addRow(['EQUIPOS ASIGNADOS']);
-    hoja.mergeCells(filaTitulo.number, 1, filaTitulo.number, COLUMNAS_EQUIPOS - 1);
+    hoja.mergeCells(filaTitulo.number, 1, filaTitulo.number, COLUMNAS_EQUIPOS);
     filaTitulo.font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
     filaTitulo.alignment = { vertical: 'middle', horizontal: 'center' };
     filaTitulo.height = 22;
@@ -157,12 +158,12 @@ export class ReporteEquiposExcelService {
 
     if (empresa?.nombre) {
       const filaEmpresa = hoja.addRow([`Empresa: ${empresa.nombre}`]);
-      hoja.mergeCells(filaEmpresa.number, 1, filaEmpresa.number, COLUMNAS_EQUIPOS - 1);
+      hoja.mergeCells(filaEmpresa.number, 1, filaEmpresa.number, COLUMNAS_EQUIPOS);
       filaEmpresa.font = { bold: true };
     }
     hoja.addRow([]);
 
-    const encabezado = hoja.addRow(['Categoria', 'Marca / Modelo', 'Estado', 'Asignado a', 'Entrada', 'Vida util', 'CPU', 'RAM', 'Disk', 'MAC', 'Proveedor']);
+    const encabezado = hoja.addRow(['Categoria', 'Marca / Modelo', 'Estado', 'Asignado a', 'Entrada', 'Vida util', 'CPU', 'RAM', 'Disk', 'MAC', 'Proveedor', 'Pais']);
     estilarEncabezado(encabezado);
 
     equipos.forEach((e) => {
@@ -178,6 +179,7 @@ export class ReporteEquiposExcelService {
         disk: e.disco_duro || '-',
         mac: textoMac(e),
         proveedor: e.proveedor_nombre || '-',
+        pais: e.locacion_pais || '-',
       });
     });
 
