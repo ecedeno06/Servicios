@@ -124,8 +124,12 @@
             <div class="text-muted text-sm">{{ linea.descripcion_base }} &middot; ${{ linea.monto }}/mes</div>
           </div>
           <div class="flex items-center gap-8">
-            <button type="button" class="btn-link text-sm" (click)="iniciarEdicionLinea(linea)">Editar</button>
-            <button type="button" class="btn-link text-sm" (click)="desactivarLinea(linea)">Desactivar</button>
+            <button type="button" class="btn-icon" title="Editar" aria-label="Editar" (click)="iniciarEdicionLinea(linea)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            </button>
+            <button type="button" class="btn-icon btn-icon-danger" title="Desactivar" aria-label="Desactivar" (click)="desactivarLinea(linea)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="5" rx="1"/><path d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/></svg>
+            </button>
           </div>
         </div>
 
@@ -188,9 +192,15 @@
                   <td>{{ f.aplica_itbms ? ('$' + f.itbms_monto) : '-' }}</td>
                   <td>${{ f.total }}</td>
                   <td class="flex gap-8">
-                    <button type="button" class="btn-link text-sm" (click)="ver(f, linea)">Ver factura</button>
-                    <button type="button" class="btn-link text-sm" (click)="reimprimir(f, linea)">Descargar PDF</button>
-                    <button type="button" class="btn-link text-sm" (click)="abrirEnviarCorreo(f.id)">Enviar por correo</button>
+                    <button type="button" class="btn-icon" title="Ver factura" aria-label="Ver factura" (click)="ver(f, linea)">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                    <button type="button" class="btn-icon" title="Descargar PDF" aria-label="Descargar PDF" (click)="reimprimir(f, linea)">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    </button>
+                    <button type="button" class="btn-icon" title="Enviar por correo" aria-label="Enviar por correo" (click)="abrirEnviarCorreo(f.id)">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg>
+                    </button>
                   </td>
                 </tr>
                 @if (facturaEnviandoCorreoId() === f.id) {
