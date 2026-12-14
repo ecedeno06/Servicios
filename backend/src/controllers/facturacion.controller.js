@@ -111,7 +111,6 @@ async function actualizarAjustes(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// POST /api/facturacion/generar  { linea_id, fecha, aplica_itbms, monto, descripcion }
 // Dentro de una transaccion: toma el consecutivo del usuario (una fila por
 // usuario en facturacion_ajustes -- compartido entre todas SUS lineas,
 // igual que en el Excel original donde los numeros de CioCore y Bluecore
@@ -119,20 +118,22 @@ async function actualizarAjustes(req, res, next) {
 // guarda el renglon en "facturas". Generar mas de una vez la misma
 // linea en el mismo mes/año esta permitido a proposito (ver migracion
 // 086) -- el frontend solo avisa que ya existe una, no lo bloquea.
-async function generar(req, res, next) {
+// Usada tanto por POST /generar (HTTP) como por el job de envio
+// automatico (ver jobs/facturacionAutomatica.js) -- por eso no toca
+// req/res, solo recibe los datos ya resueltos y devuelve/lanza.
+async function generarFacturaCore({ usuarioId, lineaId, fecha, aplicaItbms, montoOverride, descripcionOverride }) {
   const client = await pool.connect();
   try {
-    const { linea_id, fecha, aplica_itbms, monto: montoOverride, descripcion: descripcionOverride } = req.body;
-    if (!linea_id || !fecha) {
-      return res.status(400).json({ mensaje: 'linea_id y fecha son requeridos' });
-    }
-
     const { rows: lineaRows } = await client.query(
       'select * from facturacion_lineas where id = $1 and usuario_id = $2 and activo = true',
-      [linea_id, req.usuario.id]
+      [lineaId, usuarioId]
     );
     const linea = lineaRows[0];
-    if (!linea) return res.status(404).json({ mensaje: 'Linea de facturacion no encontrada' });
+    if (!linea) {
+      const err = new Error('Linea de facturacion no encontrada');
+      err.status = 404;
+      throw err;
+    }
 
     const fechaObj = new Date(`${fecha}T00:00:00`);
     const periodoMes = fechaObj.getMonth() + 1;
@@ -143,7 +144,7 @@ async function generar(req, res, next) {
     // linea, igual que antes.
     const descripcion = descripcionOverride?.trim() || `${linea.descripcion_base} - ${MESES[fechaObj.getMonth()]}/${periodoAnio}`;
     const monto = montoOverride != null && montoOverride !== '' ? Number(montoOverride) : Number(linea.monto);
-    const itbmsMonto = aplica_itbms ? Math.round(monto * ITBMS_PORCENTAJE * 100) / 100 : 0;
+    const itbmsMonto = aplicaItbms ? Math.round(monto * ITBMS_PORCENTAJE * 100) / 100 : 0;
     const total = monto + itbmsMonto;
 
     await client.query('begin');
@@ -155,7 +156,7 @@ async function generar(req, res, next) {
        values ($1, '', 2)
        on conflict (usuario_id) do update set siguiente_consecutivo = facturacion_ajustes.siguiente_consecutivo + 1
        returning (siguiente_consecutivo - 1) as numero, emisor_nombre, emisor_identificacion, emisor_telefono, emisor_email, emisor_direccion, emisor_titulo`,
-      [req.usuario.id]
+      [usuarioId]
     );
     const ajuste = ajusteRows[0];
 
@@ -163,12 +164,12 @@ async function generar(req, res, next) {
       `insert into facturas (numero, linea_id, descripcion, periodo_mes, periodo_anio, fecha, monto, aplica_itbms, itbms_monto, total, creado_por)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
        returning *`,
-      [ajuste.numero, linea_id, descripcion, periodoMes, periodoAnio, fecha, monto, !!aplica_itbms, itbmsMonto, total, req.usuario.id]
+      [ajuste.numero, lineaId, descripcion, periodoMes, periodoAnio, fecha, monto, !!aplicaItbms, itbmsMonto, total, usuarioId]
     );
 
     await client.query('commit');
 
-    res.status(201).json({
+    return {
       factura: facturaRows[0],
       linea,
       emisor: {
@@ -179,9 +180,33 @@ async function generar(req, res, next) {
         emisor_direccion: ajuste.emisor_direccion,
         emisor_titulo: ajuste.emisor_titulo,
       },
-    });
+    };
   } catch (err) {
     await client.query('rollback');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// POST /api/facturacion/generar  { linea_id, fecha, aplica_itbms, monto, descripcion }
+async function generar(req, res, next) {
+  try {
+    const { linea_id, fecha, aplica_itbms, monto: montoOverride, descripcion: descripcionOverride } = req.body;
+    if (!linea_id || !fecha) {
+      return res.status(400).json({ mensaje: 'linea_id y fecha son requeridos' });
+    }
+    const resultado = await generarFacturaCore({
+      usuarioId: req.usuario.id,
+      lineaId: linea_id,
+      fecha,
+      aplicaItbms: aplica_itbms,
+      montoOverride,
+      descripcionOverride,
+    });
+    res.status(201).json(resultado);
+  } catch (err) {
+    if (err.status === 404) return res.status(404).json({ mensaje: err.message });
     // Generar mas de una factura para la misma linea en el mismo
     // mes/año esta permitido (el aviso en pantalla es solo informativo,
     // ver migracion 086) -- este 23505 solo puede ser una colision real
@@ -191,8 +216,6 @@ async function generar(req, res, next) {
       return res.status(409).json({ mensaje: 'No se pudo generar la factura, intenta de nuevo.' });
     }
     next(err);
-  } finally {
-    client.release();
   }
 }
 
@@ -236,4 +259,4 @@ async function enviarFacturaPorCorreo(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { listarLineas, crearLinea, actualizarLinea, historial, obtenerAjustes, actualizarAjustes, generar, enviarFacturaPorCorreo };
+module.exports = { listarLineas, crearLinea, actualizarLinea, historial, obtenerAjustes, actualizarAjustes, generar, generarFacturaCore, enviarFacturaPorCorreo };

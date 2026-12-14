@@ -5,6 +5,7 @@ const morgan = require('morgan');
 
 const apiRoutes = require('./routes');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
+const { iniciarJobFacturacionAutomatica } = require('./jobs/facturacionAutomatica');
 
 const app = express();
 
@@ -32,4 +33,5 @@ app.use(errorHandler);
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`API escuchando en http://localhost:${PORT}`);
+  iniciarJobFacturacionAutomatica();
 });
