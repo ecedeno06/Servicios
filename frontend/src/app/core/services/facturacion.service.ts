@@ -15,7 +15,7 @@ export class FacturacionService {
     return this.http.post<FacturacionLinea>(`${this.base}/lineas`, data);
   }
 
-  actualizarLinea(id: string, data: Partial<Pick<FacturacionLinea, 'cliente_nombre' | 'cliente_direccion' | 'descripcion_base' | 'monto' | 'activo'>>): Observable<FacturacionLinea> {
+  actualizarLinea(id: string, data: Partial<Pick<FacturacionLinea, 'cliente_nombre' | 'cliente_direccion' | 'descripcion_base' | 'monto' | 'activo' | 'auto_envio_dia' | 'auto_envio_destinatario' | 'auto_envio_aplica_itbms'>>): Observable<FacturacionLinea> {
     return this.http.put<FacturacionLinea>(`${this.base}/lineas/${id}`, data);
   }
 

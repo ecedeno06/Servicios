@@ -38,18 +38,44 @@ async function crearLinea(req, res, next) {
   } catch (err) { next(err); }
 }
 
+// Update parcial: solo toca las columnas que vienen en el body (ej.
+// desactivarLinea() en el frontend solo manda { activo: false }, y no
+// debe borrar cliente_direccion/auto_envio_* por no venir incluidos).
 async function actualizarLinea(req, res, next) {
   try {
-    const { cliente_nombre, cliente_direccion, descripcion_base, monto, activo } = req.body;
+    const body = req.body || {};
+    const campos = [];
+    const valores = [];
+    let i = 1;
+    const set = (columna, valor) => { campos.push(`${columna} = $${i++}`); valores.push(valor); };
+
+    if (body.cliente_nombre !== undefined) set('cliente_nombre', body.cliente_nombre);
+    if ('cliente_direccion' in body) set('cliente_direccion', body.cliente_direccion ?? null);
+    if (body.descripcion_base !== undefined) set('descripcion_base', body.descripcion_base);
+    if (body.monto !== undefined) set('monto', body.monto);
+    if (body.activo !== undefined) set('activo', body.activo);
+    if ('auto_envio_dia' in body) {
+      const dia = body.auto_envio_dia;
+      if (dia != null && (dia < 1 || dia > 28)) {
+        return res.status(400).json({ mensaje: 'El día de envío automático debe estar entre 1 y 28' });
+      }
+      set('auto_envio_dia', dia ?? null);
+    }
+    if ('auto_envio_destinatario' in body) {
+      const destinatario = body.auto_envio_destinatario;
+      if (destinatario && !EMAIL_REGEX.test(destinatario)) {
+        return res.status(400).json({ mensaje: 'El correo de envío automático no es válido' });
+      }
+      set('auto_envio_destinatario', destinatario || null);
+    }
+    if (body.auto_envio_aplica_itbms !== undefined) set('auto_envio_aplica_itbms', !!body.auto_envio_aplica_itbms);
+
+    if (!campos.length) return res.status(400).json({ mensaje: 'Nada para actualizar' });
+
+    valores.push(req.params.id, req.usuario.id);
     const { rows } = await pool.query(
-      `update facturacion_lineas set
-         cliente_nombre = coalesce($1, cliente_nombre),
-         cliente_direccion = $2,
-         descripcion_base = coalesce($3, descripcion_base),
-         monto = coalesce($4, monto),
-         activo = coalesce($5, activo)
-       where id = $6 and usuario_id = $7 returning *`,
-      [cliente_nombre, cliente_direccion ?? null, descripcion_base, monto, activo, req.params.id, req.usuario.id]
+      `update facturacion_lineas set ${campos.join(', ')} where id = $${i++} and usuario_id = $${i} returning *`,
+      valores
     );
     if (!rows[0]) return res.status(404).json({ mensaje: 'Linea de facturacion no encontrada' });
     res.json(rows[0]);

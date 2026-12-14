@@ -137,6 +137,27 @@
                     <input class="input" style="text-align: right;" type="text" inputmode="numeric" [attr.value]="editarLineaForm.monto.toFixed(2)" (input)="onMontoFormInput(editarLineaForm, $event)" />
                   </div>
                 </div>
+
+                <h3 class="text-sm mt-16" style="margin: 0; font-weight: 600;">Envío automático</h3>
+                <div class="text-muted text-sm">Si defines un día, esta línea se genera y se manda sola por correo cada mes (deja el día vacío para seguir generándola a mano).</div>
+                <div class="form-grid mt-8">
+                  <div class="form-group">
+                    <label>Día del mes (1-28)</label>
+                    <input class="input" type="number" min="1" max="28" [ngModel]="editarLineaForm.auto_envio_dia" (ngModelChange)="editarLineaForm.auto_envio_dia = $event" placeholder="Desactivado" />
+                  </div>
+                  <div class="form-group">
+                    <label>Correo destinatario</label>
+                    <input class="input" type="email" [(ngModel)]="editarLineaForm.auto_envio_destinatario" placeholder="correo@destinatario.com" />
+                  </div>
+                  <div class="form-group">
+                    <label>&nbsp;</label>
+                    <label class="flex items-center gap-6" style="cursor: pointer;">
+                      <input type="checkbox" [(ngModel)]="editarLineaForm.auto_envio_aplica_itbms" />
+                      <span class="text-sm">Aplicar ITBMS (7%)</span>
+                    </label>
+                  </div>
+                </div>
+
                 <div class="form-actions">
                   <button type="button" class="btn btn-primary btn-sm" (click)="guardarEdicionLinea(linea.id)">Guardar</button>
                   <button type="button" class="btn btn-sm" (click)="cancelarEdicionLinea()">Cancelar</button>
@@ -173,6 +194,9 @@
                     </button>
                   </div>
                 </div>
+                @if (linea.auto_envio_dia) {
+                  <div class="text-muted text-sm mt-8">Envío automático: día {{ linea.auto_envio_dia }} a {{ linea.auto_envio_destinatario }}</div>
+                }
               </div>
             }
           }

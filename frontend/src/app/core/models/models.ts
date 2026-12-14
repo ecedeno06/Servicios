@@ -794,6 +794,12 @@ export interface FacturacionLinea {
   descripcion_base: string;
   monto: number;
   activo: boolean;
+  // Envio automatico (ver migracion 087): si "auto_envio_dia" tiene un
+  // valor (1-28), un job diario genera y manda esta linea ese dia de
+  // cada mes al correo indicado. Null/vacio = sigue siendo 100% manual.
+  auto_envio_dia: number | null;
+  auto_envio_destinatario: string | null;
+  auto_envio_aplica_itbms: boolean;
   created_at: string;
   updated_at: string;
 }

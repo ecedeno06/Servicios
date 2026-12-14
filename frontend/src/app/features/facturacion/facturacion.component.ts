@@ -149,7 +149,15 @@ export class FacturacionComponent implements OnInit {
   }
 
   private formLineaVacio() {
-    return { cliente_nombre: '', cliente_direccion: '', descripcion_base: '', monto: 0 };
+    return {
+      cliente_nombre: '',
+      cliente_direccion: '',
+      descripcion_base: '',
+      monto: 0,
+      auto_envio_dia: null as number | null,
+      auto_envio_destinatario: '',
+      auto_envio_aplica_itbms: false,
+    };
   }
 
   cargarAjustes(): void {
@@ -220,6 +228,9 @@ export class FacturacionComponent implements OnInit {
       cliente_direccion: linea.cliente_direccion || '',
       descripcion_base: linea.descripcion_base,
       monto: Number(linea.monto),
+      auto_envio_dia: linea.auto_envio_dia ?? null,
+      auto_envio_destinatario: linea.auto_envio_destinatario || '',
+      auto_envio_aplica_itbms: linea.auto_envio_aplica_itbms || false,
     };
   }
 
@@ -228,9 +239,25 @@ export class FacturacionComponent implements OnInit {
   }
 
   guardarEdicionLinea(lineaId: string): void {
-    const { cliente_nombre, cliente_direccion, descripcion_base, monto } = this.editarLineaForm;
+    const { cliente_nombre, cliente_direccion, descripcion_base, monto, auto_envio_dia, auto_envio_destinatario, auto_envio_aplica_itbms } = this.editarLineaForm;
     if (!cliente_nombre.trim() || !descripcion_base.trim()) return;
-    this.srv.actualizarLinea(lineaId, { cliente_nombre, cliente_direccion: cliente_direccion || null, descripcion_base, monto }).subscribe({
+    if (auto_envio_dia != null && (auto_envio_dia < 1 || auto_envio_dia > 28)) {
+      this.toast.error('El día de envío automático debe estar entre 1 y 28.');
+      return;
+    }
+    if (auto_envio_dia != null && !EMAIL_REGEX.test(auto_envio_destinatario.trim())) {
+      this.toast.error('Ingresa un correo válido para el envío automático.');
+      return;
+    }
+    this.srv.actualizarLinea(lineaId, {
+      cliente_nombre,
+      cliente_direccion: cliente_direccion || null,
+      descripcion_base,
+      monto,
+      auto_envio_dia: auto_envio_dia || null,
+      auto_envio_destinatario: auto_envio_dia ? auto_envio_destinatario.trim() : null,
+      auto_envio_aplica_itbms,
+    }).subscribe({
       next: (linea) => {
         this.lineas.update((lineas) => lineas.map((l) => (l.id === lineaId ? linea : l)));
         this.editandoLineaId.set(null);
