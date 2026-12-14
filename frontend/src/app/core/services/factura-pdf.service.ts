@@ -41,6 +41,30 @@ export class FacturaPdfService {
     return pdfMake.createPdf(docDefinition);
   }
 
+  // Descarga el PDF directamente (igual que los Excel de este mismo
+  // sistema, ej. reporte-equipos-excel.service.ts) en vez de abrirlo en una
+  // pestaña nueva -- evita depender de que el navegador no bloquee el
+  // popup (eso fallaba incluso abriendo la ventana antes del llamado al
+  // backend).
+  async descargar(datos: FacturaGenerada): Promise<void> {
+    const doc = await this.generar(datos);
+    const mesCompacto = String(datos.factura.periodo_mes).padStart(2, '0');
+    const nombreArchivo = `factura_${datos.linea.cliente_nombre}_${datos.factura.periodo_anio}-${mesCompacto}_${datos.factura.numero}.pdf`;
+    return new Promise((resolve) => {
+      doc.getBlob((blob: Blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = nombreArchivo;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        resolve();
+      });
+    });
+  }
+
   private buildDocDefinition(datos: FacturaGenerada): TDocumentDefinitions {
     const { factura, linea, emisor } = datos;
     const fechaCompacta = factura.fecha.substring(0, 10).replace(/-/g, '');

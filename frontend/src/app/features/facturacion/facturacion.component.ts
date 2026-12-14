@@ -116,26 +116,19 @@ export class FacturacionComponent implements OnInit {
     const aplicaItbms = this.itbmsPorLinea()[linea.id] || false;
     if (!fecha || monto == null || !descripcion?.trim()) return;
 
-    // La ventana se abre YA, antes de llamar al backend -- si se abre
-    // despues de un subscribe() (tras el viaje de red) el navegador la
-    // bloquea por no considerarla ya parte del gesto de click (mismo
-    // problema que ya se evito en imprimirChecklistPdf -- aca se nos habia
-    // escapado al ponerla dentro del "next" de la suscripcion).
-    const ventana = window.open('', '_blank') ?? undefined;
-
     this.generando.set(linea.id);
     this.srv.generar(linea.id, fecha, aplicaItbms, monto, descripcion).subscribe({
       next: (datos) => {
         this.generando.set(null);
         this.cargarHistorial(linea.id);
         this.toast.exito(`Factura #${datos.factura.numero} generada correctamente.`);
-        this.pdfSrv.generar(datos)
-          .then((doc) => doc.open(undefined, ventana))
+        // Se descarga el archivo directamente (no se abre en una pestaña
+        // nueva) -- evita depender del bloqueador de popups del navegador.
+        this.pdfSrv.descargar(datos)
           .catch(() => this.toast.error('La factura se generó, pero no se pudo armar el PDF.'));
       },
       error: (err) => {
         this.generando.set(null);
-        ventana?.close();
         this.toast.error(err?.error?.mensaje || 'No se pudo generar la factura.');
       },
     });
@@ -147,8 +140,7 @@ export class FacturacionComponent implements OnInit {
   reimprimir(factura: Factura, linea: FacturacionLinea): void {
     const ajustes = this.ajustes();
     if (!ajustes) return;
-    const ventana = window.open('', '_blank') ?? undefined;
-    this.pdfSrv.generar({
+    this.pdfSrv.descargar({
       factura,
       linea,
       emisor: {
@@ -159,7 +151,6 @@ export class FacturacionComponent implements OnInit {
         emisor_direccion: ajustes.emisor_direccion,
         emisor_titulo: ajustes.emisor_titulo,
       },
-    }).then((doc) => doc.open(undefined, ventana))
-      .catch(() => this.toast.error('No se pudo generar el PDF.'));
+    }).catch(() => this.toast.error('No se pudo generar el PDF.'));
   }
 }
