@@ -91,6 +91,24 @@ export class FacturacionComponent implements OnInit {
     this.montoPorLinea.update((map) => ({ ...map, [lineaId]: monto }));
   }
 
+  montoFormateado(lineaId: string): string {
+    const monto = this.montoPorLinea()[lineaId] ?? 0;
+    return monto.toFixed(2);
+  }
+
+  // Input tipo "caja registradora": los digitos que se escriben entran por
+  // la derecha y los ultimos dos siempre son los centavos (ej. 1,1,5,0 ->
+  // 0.01 -> 0.11 -> 1.15 -> 11.50), en vez de depender del cursor/caret de
+  // un <input type="number">.
+  onMontoInput(lineaId: string, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const digitos = input.value.replace(/\D/g, '');
+    const centavos = digitos === '' ? 0 : parseInt(digitos, 10);
+    const monto = centavos / 100;
+    this.setMonto(lineaId, monto);
+    input.value = monto.toFixed(2);
+  }
+
   setDescripcion(lineaId: string, descripcion: string): void {
     this.descripcionPorLinea.update((map) => ({ ...map, [lineaId]: descripcion }));
   }
