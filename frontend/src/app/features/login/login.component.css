@@ -1,0 +1,57 @@
+/* Ilustracion animada del panel izquierdo (reemplaza la imagen estatica
+   hero.jpg): engranajes, reloj de arena y paneles holograficos flotando,
+   solo con animaciones de transform/opacity (no layout) para que sea
+   barata en CPU y respete prefers-reduced-motion. */
+
+@keyframes auth-spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes auth-spin-slow-reverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+@keyframes auth-float-a {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes auth-float-b {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(5px); }
+}
+@keyframes auth-pulse-glow {
+  0%, 100% { opacity: 0.45; transform: scale(0.96); }
+  50% { opacity: 0.9; transform: scale(1.04); }
+}
+@keyframes auth-sand-stream {
+  0% { opacity: 0.35; transform: translateY(-4px) scaleY(0.85); }
+  50% { opacity: 1; transform: translateY(2px) scaleY(1.08); }
+  100% { opacity: 0.35; transform: translateY(-4px) scaleY(0.85); }
+}
+@keyframes auth-beam-sweep {
+  0%, 100% { opacity: 0.22; transform: translateX(-14px); }
+  50% { opacity: 0.52; transform: translateX(14px); }
+}
+@keyframes auth-particle-drift {
+  0%, 100% { opacity: 0.25; transform: translate(0px, 0px); }
+  50% { opacity: 0.95; transform: translate(6px, -8px); }
+}
+
+.auth-gear-cw { transform-box: fill-box; transform-origin: center; animation: auth-spin-slow 24s linear infinite; }
+.auth-gear-ccw { transform-box: fill-box; transform-origin: center; animation: auth-spin-slow-reverse 18s linear infinite; }
+.auth-clock-hand { transform-box: fill-box; transform-origin: 50% 85%; animation: auth-spin-slow 12s linear infinite; }
+.auth-core-glow { transform-box: fill-box; transform-origin: center; animation: auth-pulse-glow 4.2s ease-in-out infinite; }
+.auth-sand-flow { transform-box: fill-box; transform-origin: center top; animation: auth-sand-stream 2.4s ease-in-out infinite; }
+.auth-beam-drift { transform-box: fill-box; transform-origin: center; animation: auth-beam-sweep 7s ease-in-out infinite; }
+.auth-holo-a { transform-box: fill-box; transform-origin: center; animation: auth-float-a 5.2s ease-in-out infinite; }
+.auth-holo-b { transform-box: fill-box; transform-origin: center; animation: auth-float-b 6.1s ease-in-out infinite; }
+.auth-particle-1 { transform-box: fill-box; transform-origin: center; animation: auth-particle-drift 4.8s ease-in-out infinite; }
+.auth-particle-2 { transform-box: fill-box; transform-origin: center; animation: auth-particle-drift 6.4s ease-in-out 1.2s infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-gear-cw, .auth-gear-ccw, .auth-clock-hand, .auth-core-glow, .auth-sand-flow,
+  .auth-beam-drift, .auth-holo-a, .auth-holo-b, .auth-particle-1, .auth-particle-2 {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
