@@ -116,8 +116,9 @@ async function actualizarAjustes(req, res, next) {
 // usuario en facturacion_ajustes -- compartido entre todas SUS lineas,
 // igual que en el Excel original donde los numeros de CioCore y Bluecore
 // se intercalaban), arma la descripcion con el mes/año de "fecha", y
-// guarda el renglon en "facturas". El unique (linea_id, periodo_mes,
-// periodo_anio) evita generar dos veces la del mismo mes por error.
+// guarda el renglon en "facturas". Generar mas de una vez la misma
+// linea en el mismo mes/año esta permitido a proposito (ver migracion
+// 086) -- el frontend solo avisa que ya existe una, no lo bloquea.
 async function generar(req, res, next) {
   const client = await pool.connect();
   try {
@@ -181,8 +182,13 @@ async function generar(req, res, next) {
     });
   } catch (err) {
     await client.query('rollback');
+    // Generar mas de una factura para la misma linea en el mismo
+    // mes/año esta permitido (el aviso en pantalla es solo informativo,
+    // ver migracion 086) -- este 23505 solo puede ser una colision real
+    // del numero (defensivo; no deberia pasar, el consecutivo se toma
+    // dentro de la misma transaccion).
     if (err.code === '23505') {
-      return res.status(409).json({ mensaje: 'Ya se generó la factura de este período para esta línea.' });
+      return res.status(409).json({ mensaje: 'No se pudo generar la factura, intenta de nuevo.' });
     }
     next(err);
   } finally {
