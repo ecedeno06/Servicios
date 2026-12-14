@@ -39,4 +39,8 @@ export class FacturacionService {
       descripcion,
     });
   }
+
+  enviarPorCorreo(facturaId: string, data: { destinatario: string; pdfBase64: string }): Observable<{ ok: boolean; mensaje: string }> {
+    return this.http.post<{ ok: boolean; mensaje: string }>(`${this.base}/facturas/${facturaId}/enviar-pdf`, data);
+  }
 }

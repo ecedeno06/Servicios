@@ -15,5 +15,6 @@ router.get('/historial', requirePermiso('facturacion', 'ver'), ctrl.historial);
 router.get('/ajustes', requirePermiso('facturacion', 'ver'), ctrl.obtenerAjustes);
 router.put('/ajustes', requirePermiso('facturacion', 'editar'), ctrl.actualizarAjustes);
 router.post('/generar', requirePermiso('facturacion', 'crear'), ctrl.generar);
+router.post('/facturas/:id/enviar-pdf', requirePermiso('facturacion', 'ver'), ctrl.enviarFacturaPorCorreo);
 
 module.exports = router;

@@ -1,6 +1,7 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
 import { FacturacionService } from '../../core/services/facturacion.service';
 import { FacturaPdfService } from '../../core/services/factura-pdf.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -11,6 +12,7 @@ function hoyISO(): string {
 }
 
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Mismo formato que arma el backend por defecto (facturacion.controller.js)
 // -- se recalcula aca para prellenar el campo editable de Descripcion cada
@@ -323,5 +325,45 @@ export class FacturacionComponent implements OnInit {
     const datos = this.datosPdf(factura, linea);
     if (!datos) return;
     this.pdfSrv.descargar(datos).catch(() => this.toast.error('No se pudo generar el PDF.'));
+  }
+
+  // Envio por correo (con el PDF ya adjunto) -- mailto: no permite
+  // adjuntar un archivo, por eso pasa por el backend (Microsoft Graph),
+  // mismo patron que enviarChecklistPdfPorCorreo en Equipos Asignados.
+  facturaEnviandoCorreoId = signal<string | null>(null);
+  destinatarioCorreo = signal('');
+  enviandoCorreo = signal<string | null>(null);
+
+  abrirEnviarCorreo(facturaId: string): void {
+    this.destinatarioCorreo.set('');
+    this.facturaEnviandoCorreoId.set(facturaId);
+  }
+
+  cancelarEnviarCorreo(): void {
+    this.facturaEnviandoCorreoId.set(null);
+  }
+
+  enviarPorCorreo(factura: Factura, linea: FacturacionLinea): void {
+    const destinatario = this.destinatarioCorreo().trim();
+    if (!EMAIL_REGEX.test(destinatario)) {
+      this.toast.error('Ingresa un correo válido.');
+      return;
+    }
+    const datos = this.datosPdf(factura, linea);
+    if (!datos) return;
+
+    this.enviandoCorreo.set(factura.id);
+    this.pdfSrv.generar(datos)
+      .then((doc) => new Promise<string>((resolve) => doc.getBase64((b64: string) => resolve(b64))))
+      .then((pdfBase64) => firstValueFrom(this.srv.enviarPorCorreo(factura.id, { destinatario, pdfBase64 })))
+      .then(() => {
+        this.enviandoCorreo.set(null);
+        this.facturaEnviandoCorreoId.set(null);
+        this.toast.exito('Factura enviada por correo.');
+      })
+      .catch((err) => {
+        this.enviandoCorreo.set(null);
+        this.toast.error(err?.error?.mensaje || 'No se pudo enviar la factura por correo.');
+      });
   }
 }

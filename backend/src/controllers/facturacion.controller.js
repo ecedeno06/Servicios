@@ -7,9 +7,11 @@
 // permiso normal de menu ('facturacion'), no con requireSuperAdmin.
 
 const { pool } = require('../config/db');
+const { enviarCorreo } = require('../utils/correo');
 
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const ITBMS_PORCENTAJE = 0.07;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 async function listarLineas(req, res, next) {
   try {
@@ -188,4 +190,44 @@ async function generar(req, res, next) {
   }
 }
 
-module.exports = { listarLineas, crearLinea, actualizarLinea, historial, obtenerAjustes, actualizarAjustes, generar };
+// POST /api/facturacion/facturas/:id/enviar-pdf  { destinatario, pdfBase64 }
+// El PDF ya viene armado del lado del frontend (pdfmake) -- este endpoint
+// solo lo adjunta y lo manda por correo via el mismo canal (Microsoft
+// Graph) que usa el resto de la app (ver enviarChecklistPdfPorCorreo en
+// equiposAsignados.controller.js). La factura tiene que ser del usuario
+// que pide el envio -- evita que adivinando un id ajeno alguien mande el
+// PDF de otro.
+async function enviarFacturaPorCorreo(req, res, next) {
+  try {
+    const { rows } = await pool.query(
+      `select f.numero, l.cliente_nombre
+       from facturas f
+       join facturacion_lineas l on l.id = f.linea_id
+       where f.id = $1 and f.creado_por = $2`,
+      [req.params.id, req.usuario.id]
+    );
+    const factura = rows[0];
+    if (!factura) return res.status(404).json({ mensaje: 'Factura no encontrada' });
+
+    const destinatario = String(req.body?.destinatario || '').trim();
+    const pdfBase64 = req.body?.pdfBase64;
+    if (!destinatario || !EMAIL_REGEX.test(destinatario)) {
+      return res.status(400).json({ mensaje: 'Ingresa un correo valido' });
+    }
+    if (!pdfBase64 || typeof pdfBase64 !== 'string') {
+      return res.status(400).json({ mensaje: 'pdfBase64 es requerido' });
+    }
+
+    await enviarCorreo({
+      destinatario,
+      asunto: `Factura #${factura.numero} - ${factura.cliente_nombre}`,
+      texto: `Adjunto la factura #${factura.numero} de ${factura.cliente_nombre} en PDF.`,
+      html: `<p>Adjunto la factura #${factura.numero} de ${factura.cliente_nombre} en PDF.</p>`,
+      attachments: [{ nombre: `factura-${factura.numero}.pdf`, contentBase64: pdfBase64, contentType: 'application/pdf' }],
+    });
+
+    res.json({ ok: true, mensaje: 'Correo enviado correctamente' });
+  } catch (err) { next(err); }
+}
+
+module.exports = { listarLineas, crearLinea, actualizarLinea, historial, obtenerAjustes, actualizarAjustes, generar, enviarFacturaPorCorreo };

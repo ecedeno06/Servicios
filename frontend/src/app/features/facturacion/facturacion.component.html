@@ -190,8 +190,22 @@
                   <td class="flex gap-8">
                     <button type="button" class="btn-link text-sm" (click)="ver(f, linea)">Ver factura</button>
                     <button type="button" class="btn-link text-sm" (click)="reimprimir(f, linea)">Descargar PDF</button>
+                    <button type="button" class="btn-link text-sm" (click)="abrirEnviarCorreo(f.id)">Enviar por correo</button>
                   </td>
                 </tr>
+                @if (facturaEnviandoCorreoId() === f.id) {
+                  <tr>
+                    <td colspan="7">
+                      <div class="flex items-center gap-8" style="flex-wrap: wrap;">
+                        <input class="input" style="max-width: 280px;" type="email" placeholder="correo@destinatario.com" [ngModel]="destinatarioCorreo()" (ngModelChange)="destinatarioCorreo.set($event)" />
+                        <button type="button" class="btn btn-primary" [disabled]="enviandoCorreo() === f.id" (click)="enviarPorCorreo(f, linea)">
+                          {{ enviandoCorreo() === f.id ? 'Enviando...' : 'Enviar' }}
+                        </button>
+                        <button type="button" class="btn" (click)="cancelarEnviarCorreo()">Cancelar</button>
+                      </div>
+                    </td>
+                  </tr>
+                }
               }
             </tbody>
           </table>
