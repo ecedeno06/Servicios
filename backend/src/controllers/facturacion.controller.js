@@ -70,7 +70,7 @@ async function actualizarAjustes(req, res, next) {
 async function generar(req, res, next) {
   const client = await pool.connect();
   try {
-    const { linea_id, fecha, aplica_itbms } = req.body;
+    const { linea_id, fecha, aplica_itbms, monto: montoOverride, descripcion: descripcionOverride } = req.body;
     if (!linea_id || !fecha) {
       return res.status(400).json({ mensaje: 'linea_id y fecha son requeridos' });
     }
@@ -85,9 +85,12 @@ async function generar(req, res, next) {
     const fechaObj = new Date(`${fecha}T00:00:00`);
     const periodoMes = fechaObj.getMonth() + 1;
     const periodoAnio = fechaObj.getFullYear();
-    const descripcion = `${linea.descripcion_base} - ${MESES[fechaObj.getMonth()]}/${periodoAnio}`;
-
-    const monto = Number(linea.monto);
+    // El monto y la descripcion se pueden editar en pantalla antes de
+    // generar (ej. un mes con un monto distinto, o una nota puntual en la
+    // descripcion) -- si no llegan, se usan los valores por defecto de la
+    // linea, igual que antes.
+    const descripcion = descripcionOverride?.trim() || `${linea.descripcion_base} - ${MESES[fechaObj.getMonth()]}/${periodoAnio}`;
+    const monto = montoOverride != null && montoOverride !== '' ? Number(montoOverride) : Number(linea.monto);
     const itbmsMonto = aplica_itbms ? Math.round(monto * ITBMS_PORCENTAJE * 100) / 100 : 0;
     const total = monto + itbmsMonto;
 

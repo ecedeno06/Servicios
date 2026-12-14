@@ -22,7 +22,13 @@ export class FacturacionService {
     return this.http.put<FacturacionAjustes>(`${this.base}/ajustes`, data);
   }
 
-  generar(lineaId: string, fecha: string, aplicaItbms: boolean): Observable<FacturaGenerada> {
-    return this.http.post<FacturaGenerada>(`${this.base}/generar`, { linea_id: lineaId, fecha, aplica_itbms: aplicaItbms });
+  generar(lineaId: string, fecha: string, aplicaItbms: boolean, monto: number, descripcion: string): Observable<FacturaGenerada> {
+    return this.http.post<FacturaGenerada>(`${this.base}/generar`, {
+      linea_id: lineaId,
+      fecha,
+      aplica_itbms: aplicaItbms,
+      monto,
+      descripcion,
+    });
   }
 }

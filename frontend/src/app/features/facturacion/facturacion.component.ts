@@ -10,6 +10,16 @@ function hoyISO(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+// Mismo formato que arma el backend por defecto (facturacion.controller.js)
+// -- se recalcula aca para prellenar el campo editable de Descripcion cada
+// vez que cambia la fecha.
+function descripcionPorDefecto(linea: FacturacionLinea, fecha: string): string {
+  const [anio, mes] = fecha.split('-').map(Number);
+  return `${linea.descripcion_base} - ${MESES[mes - 1]}/${anio}`;
+}
+
 @Component({
   selector: 'app-facturacion',
   standalone: true,
@@ -24,8 +34,11 @@ export class FacturacionComponent implements OnInit {
   cargando = signal(true);
   generando = signal<string | null>(null);
 
-  // Estado del formulario de generacion, por linea (fecha + aplicar ITBMS).
+  // Estado del formulario de generacion, por linea (editable antes de
+  // confirmar -- fecha, monto, descripcion y si aplica ITBMS).
   fechaPorLinea = signal<Record<string, string>>({});
+  montoPorLinea = signal<Record<string, number>>({});
+  descripcionPorLinea = signal<Record<string, string>>({});
   itbmsPorLinea = signal<Record<string, boolean>>({});
 
   constructor(
@@ -44,7 +57,10 @@ export class FacturacionComponent implements OnInit {
     this.srv.listarLineas().subscribe({
       next: (lineas) => {
         this.lineas.set(lineas);
-        this.fechaPorLinea.set(Object.fromEntries(lineas.map((l) => [l.id, hoyISO()])));
+        const hoy = hoyISO();
+        this.fechaPorLinea.set(Object.fromEntries(lineas.map((l) => [l.id, hoy])));
+        this.montoPorLinea.set(Object.fromEntries(lineas.map((l) => [l.id, Number(l.monto)])));
+        this.descripcionPorLinea.set(Object.fromEntries(lineas.map((l) => [l.id, descripcionPorDefecto(l, hoy)])));
         this.itbmsPorLinea.set(Object.fromEntries(lineas.map((l) => [l.id, false])));
         this.cargando.set(false);
         lineas.forEach((l) => this.cargarHistorial(l.id));
@@ -62,8 +78,21 @@ export class FacturacionComponent implements OnInit {
     });
   }
 
+  // Cambiar la fecha recalcula la Descripcion por defecto (el mes/año),
+  // para que ambas se mantengan en sincro mientras el usuario no haya
+  // escrito ahi su propio texto.
   setFecha(lineaId: string, fecha: string): void {
     this.fechaPorLinea.update((map) => ({ ...map, [lineaId]: fecha }));
+    const linea = this.lineas().find((l) => l.id === lineaId);
+    if (linea) this.descripcionPorLinea.update((map) => ({ ...map, [lineaId]: descripcionPorDefecto(linea, fecha) }));
+  }
+
+  setMonto(lineaId: string, monto: number): void {
+    this.montoPorLinea.update((map) => ({ ...map, [lineaId]: monto }));
+  }
+
+  setDescripcion(lineaId: string, descripcion: string): void {
+    this.descripcionPorLinea.update((map) => ({ ...map, [lineaId]: descripcion }));
   }
 
   setItbms(lineaId: string, aplica: boolean): void {
@@ -82,26 +111,31 @@ export class FacturacionComponent implements OnInit {
 
   generar(linea: FacturacionLinea): void {
     const fecha = this.fechaPorLinea()[linea.id];
+    const monto = this.montoPorLinea()[linea.id];
+    const descripcion = this.descripcionPorLinea()[linea.id];
     const aplicaItbms = this.itbmsPorLinea()[linea.id] || false;
-    if (!fecha) return;
+    if (!fecha || monto == null || !descripcion?.trim()) return;
+
+    // La ventana se abre YA, antes de llamar al backend -- si se abre
+    // despues de un subscribe() (tras el viaje de red) el navegador la
+    // bloquea por no considerarla ya parte del gesto de click (mismo
+    // problema que ya se evito en imprimirChecklistPdf -- aca se nos habia
+    // escapado al ponerla dentro del "next" de la suscripcion).
+    const ventana = window.open('', '_blank') ?? undefined;
 
     this.generando.set(linea.id);
-    this.srv.generar(linea.id, fecha, aplicaItbms).subscribe({
+    this.srv.generar(linea.id, fecha, aplicaItbms, monto, descripcion).subscribe({
       next: (datos) => {
         this.generando.set(null);
         this.cargarHistorial(linea.id);
         this.toast.exito(`Factura #${datos.factura.numero} generada correctamente.`);
-
-        // La ventana se abre YA, dentro del flujo del click, para que el
-        // navegador no la bloquee (mismo patron que
-        // equipos-asignados.component.ts#imprimirChecklistPdf).
-        const ventana = window.open('', '_blank') ?? undefined;
         this.pdfSrv.generar(datos)
           .then((doc) => doc.open(undefined, ventana))
           .catch(() => this.toast.error('La factura se generó, pero no se pudo armar el PDF.'));
       },
       error: (err) => {
         this.generando.set(null);
+        ventana?.close();
         this.toast.error(err?.error?.mensaje || 'No se pudo generar la factura.');
       },
     });
