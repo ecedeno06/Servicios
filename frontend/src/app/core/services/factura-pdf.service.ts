@@ -28,8 +28,12 @@ function formatearFecha(iso: string): string {
   return `${dia}/${mes}/${anio}`;
 }
 
-function formatearMoneda(valor: number): string {
-  return `$${valor.toFixed(2)}`;
+function formatearMoneda(valor: number | string): string {
+  // Postgres devuelve las columnas numeric como string (node-postgres no
+  // las parsea a number por defecto) -- forzamos la conversion aca para
+  // que .toFixed() no explote silenciosamente dentro del .catch() del
+  // componente.
+  return `$${Number(valor).toFixed(2)}`;
 }
 
 @Injectable({ providedIn: 'root' })
