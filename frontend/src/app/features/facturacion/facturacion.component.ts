@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -58,6 +58,80 @@ export class FacturacionComponent implements OnInit {
   // Edicion de una linea ya existente (inline, una a la vez).
   editandoLineaId = signal<string | null>(null);
   editarLineaForm = this.formLineaVacio();
+
+  // Solo se muestra el "compositor" (formulario de generacion) de UNA
+  // linea a la vez, elegida de la lista -- en vez de repetir el form por
+  // cada linea, como antes.
+  lineaSeleccionadaId = signal<string | null>(null);
+  lineaSeleccionada = computed(() => this.lineas().find((l) => l.id === this.lineaSeleccionadaId()) ?? null);
+
+  // Filtro del historico unificado (todas las lineas en una sola tabla,
+  // en vez de una tabla separada por linea).
+  filtroHistorial = signal<string>('todas');
+  historialUnificado = computed(() => {
+    const filas: { factura: Factura; linea: FacturacionLinea }[] = [];
+    for (const linea of this.lineas()) {
+      for (const factura of this.historiales()[linea.id] || []) filas.push({ factura, linea });
+    }
+    filas.sort((a, b) => b.factura.numero - a.factura.numero);
+    const filtro = this.filtroHistorial();
+    return filtro === 'todas' ? filas : filas.filter((f) => f.linea.id === filtro);
+  });
+
+  // Resumen (bento de arriba): usa el mes/año REAL de hoy, no la fecha
+  // editable del compositor (que el usuario puede cambiar antes de
+  // generar) -- asi el resumen no salta mientras se esta editando.
+  facturadaEsteMes(lineaId: string): boolean {
+    const hoy = new Date();
+    const mes = hoy.getMonth() + 1;
+    const anio = hoy.getFullYear();
+    return (this.historiales()[lineaId] || []).some((f) => f.periodo_mes === mes && f.periodo_anio === anio);
+  }
+
+  lineasFacturadasEsteMes = computed(() => this.lineas().filter((l) => this.facturadaEsteMes(l.id)).length);
+  progresoPeriodo = computed(() => {
+    const total = this.lineas().length;
+    return total ? Math.round((this.lineasFacturadasEsteMes() / total) * 100) : 0;
+  });
+
+  totalFacturadoEsteMes = computed(() => {
+    const hoy = new Date();
+    const mes = hoy.getMonth() + 1;
+    const anio = hoy.getFullYear();
+    let total = 0;
+    for (const facturas of Object.values(this.historiales())) {
+      for (const f of facturas) if (f.periodo_mes === mes && f.periodo_anio === anio) total += Number(f.total);
+    }
+    return total;
+  });
+
+  ultimaFactura = computed(() => {
+    let mejor: { factura: Factura; linea: FacturacionLinea } | null = null;
+    for (const linea of this.lineas()) {
+      for (const factura of this.historiales()[linea.id] || []) {
+        if (!mejor || factura.numero > mejor.factura.numero) mejor = { factura, linea };
+      }
+    }
+    return mejor;
+  });
+
+  // Totales en vivo del compositor, mientras se edita monto/ITBMS, antes
+  // de confirmar "Generar factura" -- misma formula que el backend
+  // (facturacion.controller.js) para que no haya sorpresas al generar.
+  composerSubtotal = computed(() => {
+    const id = this.lineaSeleccionadaId();
+    return id ? this.montoPorLinea()[id] ?? 0 : 0;
+  });
+  composerItbms = computed(() => {
+    const id = this.lineaSeleccionadaId();
+    if (!id || !this.itbmsPorLinea()[id]) return 0;
+    return Math.round(this.composerSubtotal() * 0.07 * 100) / 100;
+  });
+  composerTotal = computed(() => this.composerSubtotal() + this.composerItbms());
+
+  seleccionarLinea(id: string): void {
+    this.lineaSeleccionadaId.set(id);
+  }
 
   constructor(
     private srv: FacturacionService,
@@ -136,6 +210,7 @@ export class FacturacionComponent implements OnInit {
     this.montoPorLinea.update((map) => ({ ...map, [linea.id]: Number(linea.monto) }));
     this.descripcionPorLinea.update((map) => ({ ...map, [linea.id]: descripcionPorDefecto(linea, hoy) }));
     this.itbmsPorLinea.update((map) => ({ ...map, [linea.id]: false }));
+    this.lineaSeleccionadaId.set(linea.id);
   }
 
   iniciarEdicionLinea(linea: FacturacionLinea): void {
@@ -170,6 +245,9 @@ export class FacturacionComponent implements OnInit {
     this.srv.actualizarLinea(linea.id, { activo: false }).subscribe({
       next: () => {
         this.lineas.update((lineas) => lineas.filter((l) => l.id !== linea.id));
+        if (this.lineaSeleccionadaId() === linea.id) {
+          this.lineaSeleccionadaId.set(this.lineas()[0]?.id ?? null);
+        }
         this.toast.exito('Linea de facturacion desactivada.');
       },
       error: () => this.toast.error('No se pudo desactivar la linea de facturacion.'),
@@ -187,6 +265,7 @@ export class FacturacionComponent implements OnInit {
         this.descripcionPorLinea.set(Object.fromEntries(lineas.map((l) => [l.id, descripcionPorDefecto(l, hoy)])));
         this.itbmsPorLinea.set(Object.fromEntries(lineas.map((l) => [l.id, false])));
         this.cargando.set(false);
+        if (!this.lineaSeleccionadaId() && lineas.length) this.lineaSeleccionadaId.set(lineas[0].id);
         lineas.forEach((l) => this.cargarHistorial(l.id));
       },
       error: () => {
