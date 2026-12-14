@@ -285,13 +285,10 @@ export class FacturacionComponent implements OnInit {
     });
   }
 
-  // Reimprime una factura ya generada (histórico) con los datos de emisor
-  // ACTUALES (facturacion_ajustes) -- "facturas" no guarda una copia propia
-  // de esos datos, y rara vez cambian.
-  reimprimir(factura: Factura, linea: FacturacionLinea): void {
+  private datosPdf(factura: Factura, linea: FacturacionLinea) {
     const ajustes = this.ajustes();
-    if (!ajustes) return;
-    this.pdfSrv.descargar({
+    if (!ajustes) return null;
+    return {
       factura,
       linea,
       emisor: {
@@ -302,6 +299,29 @@ export class FacturacionComponent implements OnInit {
         emisor_direccion: ajustes.emisor_direccion,
         emisor_titulo: ajustes.emisor_titulo,
       },
-    }).catch(() => this.toast.error('No se pudo generar el PDF.'));
+    };
+  }
+
+  // Abre el PDF en una pestana nueva para verlo sin descargarlo. La
+  // ventana se abre YA, dentro del click, para que el navegador no la
+  // bloquee -- mismo truco que imprimirChecklistPdf en Equipos Asignados
+  // (pdfmake se carga de forma diferida, y para cuando el PDF esta listo
+  // ya no estamos dentro del gesto de click).
+  ver(factura: Factura, linea: FacturacionLinea): void {
+    const ventana = window.open('', '_blank') ?? undefined;
+    const datos = this.datosPdf(factura, linea);
+    if (!datos) { ventana?.close(); return; }
+    this.pdfSrv.generar(datos)
+      .then((doc) => doc.open(undefined, ventana))
+      .catch(() => this.toast.error('No se pudo generar el PDF.'));
+  }
+
+  // Reimprime (descarga) una factura ya generada (histórico) con los
+  // datos de emisor ACTUALES (facturacion_ajustes) -- "facturas" no
+  // guarda una copia propia de esos datos, y rara vez cambian.
+  reimprimir(factura: Factura, linea: FacturacionLinea): void {
+    const datos = this.datosPdf(factura, linea);
+    if (!datos) return;
+    this.pdfSrv.descargar(datos).catch(() => this.toast.error('No se pudo generar el PDF.'));
   }
 }

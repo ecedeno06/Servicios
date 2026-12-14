@@ -187,7 +187,8 @@
                   <td>${{ f.monto }}</td>
                   <td>{{ f.aplica_itbms ? ('$' + f.itbms_monto) : '-' }}</td>
                   <td>${{ f.total }}</td>
-                  <td>
+                  <td class="flex gap-8">
+                    <button type="button" class="btn-link text-sm" (click)="ver(f, linea)">Ver factura</button>
                     <button type="button" class="btn-link text-sm" (click)="reimprimir(f, linea)">Descargar PDF</button>
                   </td>
                 </tr>
