@@ -770,3 +770,60 @@ export interface ServicioIncidente {
   notas_count?: number;
 }
 
+// ---------- Facturacion (CioCore / Bluecore) ----------
+// Modulo global (sin empresa_id): factura la consultoria personal de Edwin
+// a dos de las empresas (tenants) del sistema, por fuera de cualquier
+// Cliente/Contrato interno -- ver migracion 084_facturacion.sql.
+export interface FacturacionAjustes {
+  id: string;
+  emisor_nombre: string;
+  emisor_identificacion: string | null;
+  emisor_telefono: string | null;
+  emisor_email: string | null;
+  emisor_direccion: string | null;
+  emisor_titulo: string | null;
+  siguiente_consecutivo: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FacturacionLinea {
+  id: string;
+  cliente_nombre: string;
+  cliente_direccion: string | null;
+  descripcion_base: string;
+  monto: number;
+  activo: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Factura {
+  id: string;
+  numero: number;
+  linea_id: string;
+  descripcion: string;
+  periodo_mes: number;
+  periodo_anio: number;
+  fecha: string;
+  monto: number;
+  aplica_itbms: boolean;
+  itbms_monto: number;
+  total: number;
+  creado_por: string;
+  created_at: string;
+}
+
+export interface FacturaGenerada {
+  factura: Factura;
+  linea: FacturacionLinea;
+  emisor: {
+    emisor_nombre: string;
+    emisor_identificacion: string | null;
+    emisor_telefono: string | null;
+    emisor_email: string | null;
+    emisor_direccion: string | null;
+    emisor_titulo: string | null;
+  };
+}
+

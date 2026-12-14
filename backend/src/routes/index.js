@@ -24,6 +24,7 @@ router.use('/servicios-proveedores', require('./serviciosProveedores.routes'));
 router.use('/checklists', require('./checklists.routes'));
 router.use('/carritos', require('./carritos.routes'));
 router.use('/logs', require('./logs.routes'));
+router.use('/facturacion', require('./facturacion.routes'));
 router.use('/', require('./navegacion.routes'));
 
 

@@ -1,0 +1,79 @@
+<div class="page-header">
+  <div>
+    <h1>Facturación</h1>
+    <div class="desc">Facturación mensual recurrente a CioCore y Bluecore</div>
+  </div>
+</div>
+
+@if (cargando()) {
+  <p class="text-muted text-sm">Cargando...</p>
+} @else {
+  @for (linea of lineas(); track linea.id) {
+    <div class="card mt-16">
+      <div class="flex items-center gap-8" style="justify-content: space-between; flex-wrap: wrap;">
+        <div>
+          <h2 style="margin: 0;">{{ linea.cliente_nombre }}</h2>
+          <div class="text-muted text-sm">{{ linea.descripcion_base }} &middot; ${{ linea.monto }}/mes</div>
+        </div>
+      </div>
+
+      <div class="form-grid mt-16">
+        <div class="form-group">
+          <label>Fecha de la factura</label>
+          <input class="input" type="date" [ngModel]="fechaPorLinea()[linea.id]" (ngModelChange)="setFecha(linea.id, $event)" />
+        </div>
+        <div class="form-group">
+          <label>&nbsp;</label>
+          <label class="flex items-center gap-6" style="cursor: pointer;">
+            <input type="checkbox" [checked]="itbmsPorLinea()[linea.id]" (change)="setItbms(linea.id, $any($event.target).checked)" />
+            <span class="text-sm">Aplicar ITBMS (7%)</span>
+          </label>
+        </div>
+      </div>
+
+      @if (yaGeneradaEstePeriodo(linea.id)) {
+        <div class="hint mt-8">Ya existe una factura generada para ese mes/año de esta línea.</div>
+      }
+
+      <div class="form-actions">
+        <button type="button" class="btn btn-primary" [disabled]="generando() === linea.id" (click)="generar(linea)">
+          {{ generando() === linea.id ? 'Generando...' : 'Generar factura' }}
+        </button>
+      </div>
+
+      <h3 class="mt-16" style="font-size: 13px;">Histórico</h3>
+      @if (!(historiales()[linea.id] || []).length) {
+        <p class="text-muted text-sm">Todavía no se ha generado ninguna factura para esta línea.</p>
+      } @else {
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Nº</th>
+              <th>Fecha</th>
+              <th>Descripción</th>
+              <th>Monto</th>
+              <th>ITBMS</th>
+              <th>Total</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (f of historiales()[linea.id]; track f.id) {
+              <tr>
+                <td>{{ f.numero }}</td>
+                <td>{{ f.fecha | date:'dd/MM/yyyy':'UTC' }}</td>
+                <td>{{ f.descripcion }}</td>
+                <td>${{ f.monto }}</td>
+                <td>{{ f.aplica_itbms ? ('$' + f.itbms_monto) : '-' }}</td>
+                <td>${{ f.total }}</td>
+                <td>
+                  <button type="button" class="btn-link text-sm" (click)="reimprimir(f, linea)">Ver PDF</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+  }
+}
