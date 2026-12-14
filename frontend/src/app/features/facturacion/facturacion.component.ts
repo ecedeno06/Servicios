@@ -41,6 +41,22 @@ export class FacturacionComponent implements OnInit {
   descripcionPorLinea = signal<Record<string, string>>({});
   itbmsPorLinea = signal<Record<string, boolean>>({});
 
+  // Datos del emisor (RUC/telefono/etc.) -- cada usuario tiene los
+  // suyos, editables desde esta misma pantalla (antes solo se podian
+  // cargar con un PUT a mano contra la base de datos).
+  mostrarAjustes = signal(false);
+  ajustesForm = this.formAjustesVacio();
+  guardandoAjustes = signal(false);
+
+  // Alta de una nueva linea recurrente (a quien le factura este usuario).
+  mostrarNuevaLinea = signal(false);
+  nuevaLinea = this.formLineaVacio();
+  guardandoLinea = signal(false);
+
+  // Edicion de una linea ya existente (inline, una a la vez).
+  editandoLineaId = signal<string | null>(null);
+  editarLineaForm = this.formLineaVacio();
+
   constructor(
     private srv: FacturacionService,
     private pdfSrv: FacturaPdfService,
@@ -49,7 +65,113 @@ export class FacturacionComponent implements OnInit {
 
   ngOnInit(): void {
     this.cargar();
-    this.srv.ajustes().subscribe((ajustes) => this.ajustes.set(ajustes));
+    this.cargarAjustes();
+  }
+
+  private formAjustesVacio() {
+    return { emisor_nombre: '', emisor_identificacion: '', emisor_telefono: '', emisor_email: '', emisor_direccion: '', emisor_titulo: '' };
+  }
+
+  private formLineaVacio() {
+    return { cliente_nombre: '', cliente_direccion: '', descripcion_base: '', monto: 0 };
+  }
+
+  cargarAjustes(): void {
+    this.srv.ajustes().subscribe((ajustes) => {
+      this.ajustes.set(ajustes);
+      if (ajustes) {
+        this.ajustesForm = {
+          emisor_nombre: ajustes.emisor_nombre || '',
+          emisor_identificacion: ajustes.emisor_identificacion || '',
+          emisor_telefono: ajustes.emisor_telefono || '',
+          emisor_email: ajustes.emisor_email || '',
+          emisor_direccion: ajustes.emisor_direccion || '',
+          emisor_titulo: ajustes.emisor_titulo || '',
+        };
+      }
+    });
+  }
+
+  guardarAjustes(): void {
+    this.guardandoAjustes.set(true);
+    this.srv.actualizarAjustes(this.ajustesForm).subscribe({
+      next: (ajustes) => {
+        this.guardandoAjustes.set(false);
+        this.ajustes.set(ajustes);
+        this.toast.exito('Datos del emisor guardados.');
+        this.mostrarAjustes.set(false);
+      },
+      error: () => {
+        this.guardandoAjustes.set(false);
+        this.toast.error('No se pudieron guardar los datos del emisor.');
+      },
+    });
+  }
+
+  crearLinea(): void {
+    const { cliente_nombre, cliente_direccion, descripcion_base, monto } = this.nuevaLinea;
+    if (!cliente_nombre.trim() || !descripcion_base.trim() || monto == null) return;
+    this.guardandoLinea.set(true);
+    this.srv.crearLinea({ cliente_nombre, cliente_direccion: cliente_direccion || null, descripcion_base, monto }).subscribe({
+      next: (linea) => {
+        this.guardandoLinea.set(false);
+        this.mostrarNuevaLinea.set(false);
+        this.nuevaLinea = this.formLineaVacio();
+        this.agregarLineaAlEstado(linea);
+        this.toast.exito('Linea de facturacion creada.');
+      },
+      error: () => {
+        this.guardandoLinea.set(false);
+        this.toast.error('No se pudo crear la linea de facturacion.');
+      },
+    });
+  }
+
+  private agregarLineaAlEstado(linea: FacturacionLinea): void {
+    this.lineas.update((lineas) => [...lineas, linea]);
+    const hoy = hoyISO();
+    this.fechaPorLinea.update((map) => ({ ...map, [linea.id]: hoy }));
+    this.montoPorLinea.update((map) => ({ ...map, [linea.id]: Number(linea.monto) }));
+    this.descripcionPorLinea.update((map) => ({ ...map, [linea.id]: descripcionPorDefecto(linea, hoy) }));
+    this.itbmsPorLinea.update((map) => ({ ...map, [linea.id]: false }));
+  }
+
+  iniciarEdicionLinea(linea: FacturacionLinea): void {
+    this.editandoLineaId.set(linea.id);
+    this.editarLineaForm = {
+      cliente_nombre: linea.cliente_nombre,
+      cliente_direccion: linea.cliente_direccion || '',
+      descripcion_base: linea.descripcion_base,
+      monto: Number(linea.monto),
+    };
+  }
+
+  cancelarEdicionLinea(): void {
+    this.editandoLineaId.set(null);
+  }
+
+  guardarEdicionLinea(lineaId: string): void {
+    const { cliente_nombre, cliente_direccion, descripcion_base, monto } = this.editarLineaForm;
+    if (!cliente_nombre.trim() || !descripcion_base.trim()) return;
+    this.srv.actualizarLinea(lineaId, { cliente_nombre, cliente_direccion: cliente_direccion || null, descripcion_base, monto }).subscribe({
+      next: (linea) => {
+        this.lineas.update((lineas) => lineas.map((l) => (l.id === lineaId ? linea : l)));
+        this.editandoLineaId.set(null);
+        this.toast.exito('Linea de facturacion actualizada.');
+      },
+      error: () => this.toast.error('No se pudo actualizar la linea de facturacion.'),
+    });
+  }
+
+  desactivarLinea(linea: FacturacionLinea): void {
+    if (!confirm(`¿Dejar de facturar a "${linea.cliente_nombre}"? Se oculta de esta pantalla, pero su histórico de facturas se conserva.`)) return;
+    this.srv.actualizarLinea(linea.id, { activo: false }).subscribe({
+      next: () => {
+        this.lineas.update((lineas) => lineas.filter((l) => l.id !== linea.id));
+        this.toast.exito('Linea de facturacion desactivada.');
+      },
+      error: () => this.toast.error('No se pudo desactivar la linea de facturacion.'),
+    });
   }
 
   cargar(): void {
@@ -107,6 +229,17 @@ export class FacturacionComponent implements OnInit {
     const monto = centavos / 100;
     this.setMonto(lineaId, monto);
     input.value = monto.toFixed(2);
+  }
+
+  // Mismo input tipo "caja registradora" que el Monto de generacion, pero
+  // para los formularios de alta/edicion de linea (que no usan signals
+  // por-linea, sino un objeto de formulario simple).
+  onMontoFormInput(form: { monto: number }, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const digitos = input.value.replace(/\D/g, '');
+    const centavos = digitos === '' ? 0 : parseInt(digitos, 10);
+    form.monto = centavos / 100;
+    input.value = form.monto.toFixed(2);
   }
 
   setDescripcion(lineaId: string, descripcion: string): void {

@@ -1,14 +1,19 @@
 const router = require('express').Router();
 const ctrl = require('../controllers/facturacion.controller');
-const { requireAuth, requireSuperAdmin } = require('../middleware/auth');
+const { requireAuth, requirePermiso } = require('../middleware/auth');
 
-// Modulo global (sin empresa_id): solo super-admin, igual que empresas.routes.js.
-router.use(requireAuth, requireSuperAdmin);
+// Escopeado por usuario (no por empresa_id ni requireSuperAdmin): cada
+// quien ve y administra solo sus propias lineas/facturas (ver migracion
+// 085). El acceso a la pantalla se controla con el permiso de menu
+// normal 'facturacion', como cualquier otro modulo.
+router.use(requireAuth);
 
-router.get('/lineas', ctrl.listarLineas);
-router.get('/historial', ctrl.historial);
-router.get('/ajustes', ctrl.obtenerAjustes);
-router.put('/ajustes', ctrl.actualizarAjustes);
-router.post('/generar', ctrl.generar);
+router.get('/lineas', requirePermiso('facturacion', 'ver'), ctrl.listarLineas);
+router.post('/lineas', requirePermiso('facturacion', 'crear'), ctrl.crearLinea);
+router.put('/lineas/:id', requirePermiso('facturacion', 'editar'), ctrl.actualizarLinea);
+router.get('/historial', requirePermiso('facturacion', 'ver'), ctrl.historial);
+router.get('/ajustes', requirePermiso('facturacion', 'ver'), ctrl.obtenerAjustes);
+router.put('/ajustes', requirePermiso('facturacion', 'editar'), ctrl.actualizarAjustes);
+router.post('/generar', requirePermiso('facturacion', 'crear'), ctrl.generar);
 
 module.exports = router;

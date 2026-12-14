@@ -1,7 +1,10 @@
-// Facturacion personal de Edwin a CioCore y Bluecore (consultoria por fuera
-// de los Clientes/Contratos de cada tenant) -- ver nota en la migracion 084.
-// Todo este modulo es global (sin empresa_id), gateado solo por
-// requireSuperAdmin (ver facturacion.routes.js), igual que empresas.controller.js.
+// Facturacion personal: cada usuario configura su propio emisor (nombre,
+// RUC, telefono, etc.), sus propias lineas recurrentes (a quien le
+// factura) y lleva su propio consecutivo -- todo escopeado por
+// req.usuario.id, nunca por empresa_id (ver migracion 085). Asi Joao
+// Acosta puede facturar a sus clientes sin ver ni tocar los datos/lineas
+// de Edwin, y viceversa; el acceso a la pantalla se controla con el
+// permiso normal de menu ('facturacion'), no con requireSuperAdmin.
 
 const { pool } = require('../config/db');
 
@@ -11,24 +14,60 @@ const ITBMS_PORCENTAJE = 0.07;
 async function listarLineas(req, res, next) {
   try {
     const { rows } = await pool.query(
-      'select * from facturacion_lineas where activo = true order by cliente_nombre'
+      'select * from facturacion_lineas where usuario_id = $1 and activo = true order by cliente_nombre',
+      [req.usuario.id]
     );
     res.json(rows);
+  } catch (err) { next(err); }
+}
+
+async function crearLinea(req, res, next) {
+  try {
+    const { cliente_nombre, cliente_direccion, descripcion_base, monto } = req.body;
+    if (!cliente_nombre?.trim() || !descripcion_base?.trim() || monto == null) {
+      return res.status(400).json({ mensaje: 'cliente_nombre, descripcion_base y monto son requeridos' });
+    }
+    const { rows } = await pool.query(
+      `insert into facturacion_lineas (usuario_id, cliente_nombre, cliente_direccion, descripcion_base, monto)
+       values ($1,$2,$3,$4,$5) returning *`,
+      [req.usuario.id, cliente_nombre.trim(), cliente_direccion || null, descripcion_base.trim(), monto]
+    );
+    res.status(201).json(rows[0]);
+  } catch (err) { next(err); }
+}
+
+async function actualizarLinea(req, res, next) {
+  try {
+    const { cliente_nombre, cliente_direccion, descripcion_base, monto, activo } = req.body;
+    const { rows } = await pool.query(
+      `update facturacion_lineas set
+         cliente_nombre = coalesce($1, cliente_nombre),
+         cliente_direccion = $2,
+         descripcion_base = coalesce($3, descripcion_base),
+         monto = coalesce($4, monto),
+         activo = coalesce($5, activo)
+       where id = $6 and usuario_id = $7 returning *`,
+      [cliente_nombre, cliente_direccion ?? null, descripcion_base, monto, activo, req.params.id, req.usuario.id]
+    );
+    if (!rows[0]) return res.status(404).json({ mensaje: 'Linea de facturacion no encontrada' });
+    res.json(rows[0]);
   } catch (err) { next(err); }
 }
 
 async function historial(req, res, next) {
   try {
     const { linea_id } = req.query;
-    const params = [];
-    let where = '';
-    if (linea_id) {
-      params.push(linea_id);
-      where = 'where linea_id = $1';
-    }
+    if (!linea_id) return res.status(400).json({ mensaje: 'linea_id es requerido' });
+    // La linea tiene que ser del usuario que pregunta -- evita que
+    // adivinando un linea_id ajeno alguien vea montos/facturas de otro.
+    const { rows: lineaRows } = await pool.query(
+      'select id from facturacion_lineas where id = $1 and usuario_id = $2',
+      [linea_id, req.usuario.id]
+    );
+    if (!lineaRows[0]) return res.status(404).json({ mensaje: 'Linea de facturacion no encontrada' });
     const { rows } = await pool.query(
-      `select * from facturas ${where} order by numero desc`,
-      params
+      'select * from facturas where linea_id = $1 order by numero desc',
+      [linea_id]
     );
     res.json(rows);
   } catch (err) { next(err); }
@@ -36,8 +75,17 @@ async function historial(req, res, next) {
 
 async function obtenerAjustes(req, res, next) {
   try {
-    const { rows } = await pool.query('select * from facturacion_ajustes limit 1');
-    res.json(rows[0] || null);
+    // Si el usuario todavia no configuro sus datos de emisor (primera vez
+    // que entra a la pantalla), se crea una fila vacia en vez de devolver
+    // 404 -- asi el frontend siempre tiene algo que mostrar/editar.
+    const { rows } = await pool.query(
+      `insert into facturacion_ajustes (usuario_id, emisor_nombre, siguiente_consecutivo)
+       values ($1, '', 1)
+       on conflict (usuario_id) do update set usuario_id = excluded.usuario_id
+       returning *`,
+      [req.usuario.id]
+    );
+    res.json(rows[0]);
   } catch (err) { next(err); }
 }
 
@@ -45,28 +93,29 @@ async function actualizarAjustes(req, res, next) {
   try {
     const { emisor_nombre, emisor_identificacion, emisor_telefono, emisor_email, emisor_direccion, emisor_titulo } = req.body;
     const { rows } = await pool.query(
-      `update facturacion_ajustes set
-         emisor_nombre = coalesce($1, emisor_nombre),
-         emisor_identificacion = coalesce($2, emisor_identificacion),
-         emisor_telefono = coalesce($3, emisor_telefono),
-         emisor_email = coalesce($4, emisor_email),
-         emisor_direccion = coalesce($5, emisor_direccion),
-         emisor_titulo = coalesce($6, emisor_titulo)
+      `insert into facturacion_ajustes (usuario_id, emisor_nombre, emisor_identificacion, emisor_telefono, emisor_email, emisor_direccion, emisor_titulo, siguiente_consecutivo)
+       values ($1, coalesce($2, ''), $3, $4, $5, $6, $7, 1)
+       on conflict (usuario_id) do update set
+         emisor_nombre = coalesce($2, facturacion_ajustes.emisor_nombre),
+         emisor_identificacion = coalesce($3, facturacion_ajustes.emisor_identificacion),
+         emisor_telefono = coalesce($4, facturacion_ajustes.emisor_telefono),
+         emisor_email = coalesce($5, facturacion_ajustes.emisor_email),
+         emisor_direccion = coalesce($6, facturacion_ajustes.emisor_direccion),
+         emisor_titulo = coalesce($7, facturacion_ajustes.emisor_titulo)
        returning *`,
-      [emisor_nombre, emisor_identificacion, emisor_telefono, emisor_email, emisor_direccion, emisor_titulo]
+      [req.usuario.id, emisor_nombre, emisor_identificacion, emisor_telefono, emisor_email, emisor_direccion, emisor_titulo]
     );
-    if (!rows[0]) return res.status(404).json({ mensaje: 'No hay ajustes de facturacion configurados' });
     res.json(rows[0]);
   } catch (err) { next(err); }
 }
 
-// POST /api/facturacion/generar  { linea_id, fecha, aplica_itbms }
-// Dentro de una transaccion: toma el consecutivo global (una sola fila en
-// facturacion_ajustes, compartida entre todas las lineas -- igual que en el
-// Excel, donde los numeros de CioCore y Bluecore se intercalan), arma la
-// descripcion con el mes/año de "fecha", y guarda el renglon en "facturas".
-// El unique (linea_id, periodo_mes, periodo_anio) evita generar dos veces
-// la del mismo mes por error.
+// POST /api/facturacion/generar  { linea_id, fecha, aplica_itbms, monto, descripcion }
+// Dentro de una transaccion: toma el consecutivo del usuario (una fila por
+// usuario en facturacion_ajustes -- compartido entre todas SUS lineas,
+// igual que en el Excel original donde los numeros de CioCore y Bluecore
+// se intercalaban), arma la descripcion con el mes/año de "fecha", y
+// guarda el renglon en "facturas". El unique (linea_id, periodo_mes,
+// periodo_anio) evita generar dos veces la del mismo mes por error.
 async function generar(req, res, next) {
   const client = await pool.connect();
   try {
@@ -76,8 +125,8 @@ async function generar(req, res, next) {
     }
 
     const { rows: lineaRows } = await client.query(
-      'select * from facturacion_lineas where id = $1 and activo = true',
-      [linea_id]
+      'select * from facturacion_lineas where id = $1 and usuario_id = $2 and activo = true',
+      [linea_id, req.usuario.id]
     );
     const linea = lineaRows[0];
     if (!linea) return res.status(404).json({ mensaje: 'Linea de facturacion no encontrada' });
@@ -96,11 +145,16 @@ async function generar(req, res, next) {
 
     await client.query('begin');
 
+    // on conflict: si todavia no tiene fila de ajustes (nunca entro a
+    // configurarla), arranca el consecutivo en 1 automaticamente.
     const { rows: ajusteRows } = await client.query(
-      'update facturacion_ajustes set siguiente_consecutivo = siguiente_consecutivo + 1 returning siguiente_consecutivo - 1 as numero, emisor_nombre, emisor_identificacion, emisor_telefono, emisor_email, emisor_direccion, emisor_titulo'
+      `insert into facturacion_ajustes (usuario_id, emisor_nombre, siguiente_consecutivo)
+       values ($1, '', 2)
+       on conflict (usuario_id) do update set siguiente_consecutivo = facturacion_ajustes.siguiente_consecutivo + 1
+       returning (siguiente_consecutivo - 1) as numero, emisor_nombre, emisor_identificacion, emisor_telefono, emisor_email, emisor_direccion, emisor_titulo`,
+      [req.usuario.id]
     );
     const ajuste = ajusteRows[0];
-    if (!ajuste) throw new Error('No hay ajustes de facturacion configurados (facturacion_ajustes vacia)');
 
     const { rows: facturaRows } = await client.query(
       `insert into facturas (numero, linea_id, descripcion, periodo_mes, periodo_anio, fecha, monto, aplica_itbms, itbms_monto, total, creado_por)
@@ -134,4 +188,4 @@ async function generar(req, res, next) {
   }
 }
 
-module.exports = { listarLineas, historial, obtenerAjustes, actualizarAjustes, generar };
+module.exports = { listarLineas, crearLinea, actualizarLinea, historial, obtenerAjustes, actualizarAjustes, generar };

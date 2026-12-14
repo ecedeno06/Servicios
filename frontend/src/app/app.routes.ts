@@ -62,7 +62,7 @@ export const routes: Routes = [
       { path: 'estados-servicio', component: EstadosServicioComponent, canActivate: [superAdminGuard] },
       { path: 'checklist', component: ChecklistComponent, canActivate: [superAdminGuard] },
       { path: 'logs-errores', component: LogsErroresComponent, canActivate: [superAdminGuard] },
-      { path: 'facturacion', component: FacturacionComponent, canActivate: [superAdminGuard] },
+      { path: 'facturacion', component: FacturacionComponent, canActivate: [permisoGuard], data: { menu: 'facturacion' } },
     ],
   },
 
