@@ -31,6 +31,19 @@
   border-color: var(--teal-600);
   background: var(--teal-100);
 }
+/* Texto oscuro fijo (no var(--text-body)/var(--text-muted)): esos
+   tokens son claros en modo oscuro y quedarian ilegibles contra este
+   fondo de teal claro, que es fijo y no cambia con el tema. Mismo fix
+   que .row-selected en styles.css. */
+.linea-tile-selected,
+.linea-tile-selected .text-muted {
+  color: var(--slate-900) !important;
+}
+.linea-tile-selected .btn-icon:not(.btn-icon-danger) {
+  color: var(--slate-900);
+  border-color: var(--slate-300);
+}
+.linea-tile-selected .btn-icon:not(.btn-icon-danger):hover { background: rgba(13, 148, 136, 0.18); }
 
 .progress-track {
   width: 100%;
