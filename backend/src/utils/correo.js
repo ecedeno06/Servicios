@@ -40,9 +40,9 @@ function comoDestinatarios(valor) {
 }
 
 // destinatario: string o array de strings. html es opcional (si no se
-// pasa, se envia como texto plano). cc es opcional (string o array).
-// attachments es opcional: [{ nombre, contentBase64, contentType }].
-async function enviarCorreo({ destinatario, asunto, texto, html, cc, attachments }) {
+// pasa, se envia como texto plano). cc/bcc son opcionales (string o
+// array). attachments es opcional: [{ nombre, contentBase64, contentType }].
+async function enviarCorreo({ destinatario, asunto, texto, html, cc, bcc, attachments }) {
   const remitente = process.env.EMAIL_FROM;
   if (!remitente) throw new Error('EMAIL_FROM debe estar definida en el entorno para enviar correo');
 
@@ -53,6 +53,7 @@ async function enviarCorreo({ destinatario, asunto, texto, html, cc, attachments
       body: { contentType: html ? 'HTML' : 'Text', content: html || texto },
       toRecipients: comoDestinatarios(destinatario),
       ...(cc ? { ccRecipients: comoDestinatarios(cc) } : {}),
+      ...(bcc ? { bccRecipients: comoDestinatarios(bcc) } : {}),
       ...(attachments && attachments.length
         ? {
             attachments: attachments.map((a) => ({

@@ -321,28 +321,55 @@
                   <button type="button" class="btn-icon" title="Descargar PDF" aria-label="Descargar PDF" (click)="reimprimir(fila.factura, fila.linea)">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                   </button>
-                  <button type="button" class="btn-icon" title="Enviar por correo" aria-label="Enviar por correo" (click)="abrirEnviarCorreo(fila.factura.id)">
+                  <button type="button" class="btn-icon" title="Enviar por correo" aria-label="Enviar por correo" (click)="abrirEnviarCorreo(fila.factura, fila.linea)">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg>
                   </button>
                 </td>
               </tr>
-              @if (facturaEnviandoCorreoId() === fila.factura.id) {
-                <tr>
-                  <td colspan="7">
-                    <div class="flex items-center gap-8" style="flex-wrap: wrap;">
-                      <input class="input" style="max-width: 280px;" type="email" placeholder="correo@destinatario.com" [ngModel]="destinatarioCorreo()" (ngModelChange)="destinatarioCorreo.set($event)" />
-                      <button type="button" class="btn btn-primary" [disabled]="enviandoCorreo() === fila.factura.id" (click)="enviarPorCorreo(fila.factura, fila.linea)">
-                        {{ enviandoCorreo() === fila.factura.id ? 'Enviando...' : 'Enviar' }}
-                      </button>
-                      <button type="button" class="btn" (click)="cancelarEnviarCorreo()">Cancelar</button>
-                    </div>
-                  </td>
-                </tr>
-              }
             }
           </tbody>
         </table>
       }
     </div>
   }
+}
+
+@if (correoPopupFactura(); as popup) {
+  <div class="modal-overlay" (click)="cancelarEnviarCorreo()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="drawer-header">
+        <h2>Enviar por correo</h2>
+        <button type="button" class="close" (click)="cancelarEnviarCorreo()">&times;</button>
+      </div>
+      <p class="desc" style="margin: 0 0 14px;">Factura #{{ popup.factura.numero }} &middot; {{ popup.linea.cliente_nombre }}</p>
+
+      <div class="form-group">
+        <label>Destinatario</label>
+        <input class="input" type="text" placeholder="correo@destinatario.com" [(ngModel)]="correoForm.destinatario" />
+      </div>
+      <div class="form-group" style="margin-top: 10px;">
+        <label>CC (opcional)</label>
+        <input class="input" type="text" placeholder="correo1@x.com, correo2@y.com" [(ngModel)]="correoForm.cc" />
+      </div>
+      <div class="form-group" style="margin-top: 10px;">
+        <label>BCC (opcional)</label>
+        <input class="input" type="text" placeholder="correo1@x.com, correo2@y.com" [(ngModel)]="correoForm.bcc" />
+      </div>
+      <div class="form-group" style="margin-top: 10px;">
+        <label>Asunto</label>
+        <input class="input" type="text" [(ngModel)]="correoForm.asunto" />
+      </div>
+      <div class="form-group" style="margin-top: 10px;">
+        <label>Cuerpo del correo</label>
+        <textarea class="input" rows="3" [(ngModel)]="correoForm.cuerpo"></textarea>
+      </div>
+
+      <div class="form-actions">
+        <button type="button" class="btn btn-primary" [disabled]="enviandoCorreo() === popup.factura.id" (click)="enviarPorCorreo()">
+          {{ enviandoCorreo() === popup.factura.id ? 'Enviando...' : 'Enviar' }}
+        </button>
+        <button type="button" class="btn" (click)="cancelarEnviarCorreo()">Cancelar</button>
+      </div>
+    </div>
+  </div>
 }

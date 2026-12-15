@@ -247,13 +247,23 @@ async function generar(req, res, next) {
   }
 }
 
-// POST /api/facturacion/facturas/:id/enviar-pdf  { destinatario, pdfBase64 }
+// Convierte "a@x.com, b@y.com" en ['a@x.com', 'b@y.com'] (trim + descarta
+// vacios) -- usado para destinatario/cc/bcc, que en el popup del
+// frontend son un solo input de texto separado por comas.
+function parseCorreos(valor) {
+  if (!valor) return [];
+  return String(valor).split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+// POST /api/facturacion/facturas/:id/enviar-pdf
+// { destinatario, cc, bcc, asunto, cuerpo, pdfBase64 }
 // El PDF ya viene armado del lado del frontend (pdfmake) -- este endpoint
 // solo lo adjunta y lo manda por correo via el mismo canal (Microsoft
 // Graph) que usa el resto de la app (ver enviarChecklistPdfPorCorreo en
 // equiposAsignados.controller.js). La factura tiene que ser del usuario
 // que pide el envio -- evita que adivinando un id ajeno alguien mande el
-// PDF de otro.
+// PDF de otro. asunto/cuerpo son opcionales -- si no llegan, se arma el
+// texto por defecto de siempre.
 async function enviarFacturaPorCorreo(req, res, next) {
   try {
     const { rows } = await pool.query(
@@ -266,20 +276,31 @@ async function enviarFacturaPorCorreo(req, res, next) {
     const factura = rows[0];
     if (!factura) return res.status(404).json({ mensaje: 'Factura no encontrada' });
 
-    const destinatario = String(req.body?.destinatario || '').trim();
+    const destinatarios = parseCorreos(req.body?.destinatario);
+    const cc = parseCorreos(req.body?.cc);
+    const bcc = parseCorreos(req.body?.bcc);
     const pdfBase64 = req.body?.pdfBase64;
-    if (!destinatario || !EMAIL_REGEX.test(destinatario)) {
-      return res.status(400).json({ mensaje: 'Ingresa un correo valido' });
+
+    if (!destinatarios.length || destinatarios.some((d) => !EMAIL_REGEX.test(d))) {
+      return res.status(400).json({ mensaje: 'Ingresa un correo válido en el destinatario' });
+    }
+    if ([...cc, ...bcc].some((d) => !EMAIL_REGEX.test(d))) {
+      return res.status(400).json({ mensaje: 'Ingresa correos válidos en CC/BCC' });
     }
     if (!pdfBase64 || typeof pdfBase64 !== 'string') {
       return res.status(400).json({ mensaje: 'pdfBase64 es requerido' });
     }
 
+    const asunto = String(req.body?.asunto || '').trim() || `Factura #${factura.numero} - ${factura.cliente_nombre}`;
+    const cuerpo = String(req.body?.cuerpo || '').trim() || `Adjunto la factura #${factura.numero} de ${factura.cliente_nombre} en PDF.`;
+
     await enviarCorreo({
-      destinatario,
-      asunto: `Factura #${factura.numero} - ${factura.cliente_nombre}`,
-      texto: `Adjunto la factura #${factura.numero} de ${factura.cliente_nombre} en PDF.`,
-      html: `<p>Adjunto la factura #${factura.numero} de ${factura.cliente_nombre} en PDF.</p>`,
+      destinatario: destinatarios,
+      cc: cc.length ? cc : undefined,
+      bcc: bcc.length ? bcc : undefined,
+      asunto,
+      texto: cuerpo,
+      html: `<p>${cuerpo}</p>`,
       attachments: [{ nombre: `factura-${factura.numero}.pdf`, contentBase64: pdfBase64, contentType: 'application/pdf' }],
     });
 

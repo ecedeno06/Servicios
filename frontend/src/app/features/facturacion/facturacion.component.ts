@@ -442,21 +442,32 @@ export class FacturacionComponent implements OnInit {
   // Envio por correo (con el PDF ya adjunto) -- mailto: no permite
   // adjuntar un archivo, por eso pasa por el backend (Microsoft Graph),
   // mismo patron que enviarChecklistPdfPorCorreo en Equipos Asignados.
-  facturaEnviandoCorreoId = signal<string | null>(null);
-  destinatarioCorreo = signal('');
+  // Popup (no fila inline) para poder pedir tambien CC/BCC/asunto/cuerpo,
+  // igual que el popup "Enviar por correo" de Carritos.
+  correoPopupFactura = signal<{ factura: Factura; linea: FacturacionLinea } | null>(null);
+  correoForm = { destinatario: '', cc: '', bcc: '', asunto: '', cuerpo: '' };
   enviandoCorreo = signal<string | null>(null);
 
-  abrirEnviarCorreo(facturaId: string): void {
-    this.destinatarioCorreo.set('');
-    this.facturaEnviandoCorreoId.set(facturaId);
+  abrirEnviarCorreo(factura: Factura, linea: FacturacionLinea): void {
+    this.correoForm = {
+      destinatario: '',
+      cc: '',
+      bcc: '',
+      asunto: `Factura #${factura.numero} - ${linea.cliente_nombre}`,
+      cuerpo: `Adjunto la factura #${factura.numero} de ${linea.cliente_nombre} en PDF.`,
+    };
+    this.correoPopupFactura.set({ factura, linea });
   }
 
   cancelarEnviarCorreo(): void {
-    this.facturaEnviandoCorreoId.set(null);
+    this.correoPopupFactura.set(null);
   }
 
-  enviarPorCorreo(factura: Factura, linea: FacturacionLinea): void {
-    const destinatario = this.destinatarioCorreo().trim();
+  enviarPorCorreo(): void {
+    const popup = this.correoPopupFactura();
+    if (!popup) return;
+    const { factura, linea } = popup;
+    const destinatario = this.correoForm.destinatario.trim();
     if (!EMAIL_REGEX.test(destinatario)) {
       this.toast.error('Ingresa un correo válido.');
       return;
@@ -467,10 +478,17 @@ export class FacturacionComponent implements OnInit {
     this.enviandoCorreo.set(factura.id);
     this.pdfSrv.generar(datos)
       .then((doc) => new Promise<string>((resolve) => doc.getBase64((b64: string) => resolve(b64))))
-      .then((pdfBase64) => firstValueFrom(this.srv.enviarPorCorreo(factura.id, { destinatario, pdfBase64 })))
+      .then((pdfBase64) => firstValueFrom(this.srv.enviarPorCorreo(factura.id, {
+        destinatario,
+        cc: this.correoForm.cc.trim() || undefined,
+        bcc: this.correoForm.bcc.trim() || undefined,
+        asunto: this.correoForm.asunto.trim() || undefined,
+        cuerpo: this.correoForm.cuerpo.trim() || undefined,
+        pdfBase64,
+      })))
       .then(() => {
         this.enviandoCorreo.set(null);
-        this.facturaEnviandoCorreoId.set(null);
+        this.correoPopupFactura.set(null);
         this.toast.exito('Factura enviada por correo.');
       })
       .catch((err) => {
