@@ -69,6 +69,8 @@ async function actualizarLinea(req, res, next) {
       set('auto_envio_destinatario', destinatario || null);
     }
     if (body.auto_envio_aplica_itbms !== undefined) set('auto_envio_aplica_itbms', !!body.auto_envio_aplica_itbms);
+    if ('auto_envio_asunto' in body) set('auto_envio_asunto', body.auto_envio_asunto?.trim() || null);
+    if ('auto_envio_cuerpo' in body) set('auto_envio_cuerpo', body.auto_envio_cuerpo?.trim() || null);
 
     if (!campos.length) return res.status(400).json({ mensaje: 'Nada para actualizar' });
 

@@ -157,6 +157,8 @@ export class FacturacionComponent implements OnInit {
       auto_envio_dia: null as number | null,
       auto_envio_destinatario: '',
       auto_envio_aplica_itbms: false,
+      auto_envio_asunto: '',
+      auto_envio_cuerpo: '',
     };
   }
 
@@ -231,6 +233,8 @@ export class FacturacionComponent implements OnInit {
       auto_envio_dia: linea.auto_envio_dia ?? null,
       auto_envio_destinatario: linea.auto_envio_destinatario || '',
       auto_envio_aplica_itbms: linea.auto_envio_aplica_itbms || false,
+      auto_envio_asunto: linea.auto_envio_asunto || '',
+      auto_envio_cuerpo: linea.auto_envio_cuerpo || '',
     };
   }
 
@@ -239,7 +243,7 @@ export class FacturacionComponent implements OnInit {
   }
 
   guardarEdicionLinea(lineaId: string): void {
-    const { cliente_nombre, cliente_direccion, descripcion_base, monto, auto_envio_dia, auto_envio_destinatario, auto_envio_aplica_itbms } = this.editarLineaForm;
+    const { cliente_nombre, cliente_direccion, descripcion_base, monto, auto_envio_dia, auto_envio_destinatario, auto_envio_aplica_itbms, auto_envio_asunto, auto_envio_cuerpo } = this.editarLineaForm;
     if (!cliente_nombre.trim() || !descripcion_base.trim()) return;
     if (auto_envio_dia != null && (auto_envio_dia < 1 || auto_envio_dia > 28)) {
       this.toast.error('El día de envío automático debe estar entre 1 y 28.');
@@ -257,6 +261,8 @@ export class FacturacionComponent implements OnInit {
       auto_envio_dia: auto_envio_dia || null,
       auto_envio_destinatario: auto_envio_dia ? auto_envio_destinatario.trim() : null,
       auto_envio_aplica_itbms,
+      auto_envio_asunto: auto_envio_asunto.trim() || null,
+      auto_envio_cuerpo: auto_envio_cuerpo.trim() || null,
     }).subscribe({
       next: (linea) => {
         this.lineas.update((lineas) => lineas.map((l) => (l.id === lineaId ? linea : l)));

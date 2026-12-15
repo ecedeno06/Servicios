@@ -150,6 +150,15 @@
                     <input class="input" type="email" [(ngModel)]="editarLineaForm.auto_envio_destinatario" placeholder="correo@destinatario.com" />
                   </div>
                   <div class="form-group">
+                    <label>Asunto del correo (opcional)</label>
+                    <input class="input" [(ngModel)]="editarLineaForm.auto_envio_asunto" placeholder="Factura #{{ '{{numero}}' }} - {{ '{{cliente}}' }}" />
+                  </div>
+                  <div class="form-group" style="grid-column: 1 / -1;">
+                    <label>Cuerpo del correo (opcional)</label>
+                    <textarea class="input" rows="3" [(ngModel)]="editarLineaForm.auto_envio_cuerpo" placeholder="Adjunto la factura #{{ '{{numero}}' }} de {{ '{{cliente}}' }} en PDF."></textarea>
+                    <div class="text-muted text-sm mt-8">Puedes usar {{ '{{numero}}' }} y {{ '{{cliente}}' }} -- se reemplazan al enviar.</div>
+                  </div>
+                  <div class="form-group">
                     <label>&nbsp;</label>
                     <label class="flex items-center gap-6" style="cursor: pointer;">
                       <input type="checkbox" [(ngModel)]="editarLineaForm.auto_envio_aplica_itbms" />

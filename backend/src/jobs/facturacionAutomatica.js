@@ -12,6 +12,12 @@ const { enviarCorreo } = require('../utils/correo');
 
 const ZONA_HORARIA = 'America/Panama';
 
+// Reemplaza los tokens {{numero}} / {{cliente}} en el asunto/cuerpo que el
+// usuario haya configurado para esta linea (ver migracion 088).
+function conTokens(texto, { numero, cliente }) {
+  return texto.replace(/\{\{\s*numero\s*\}\}/g, numero).replace(/\{\{\s*cliente\s*\}\}/g, cliente);
+}
+
 async function ejecutarEnvioAutomatico(fechaRef = new Date()) {
   const dia = fechaRef.getDate();
   const mes = fechaRef.getMonth() + 1;
@@ -43,11 +49,18 @@ async function ejecutarEnvioAutomatico(fechaRef = new Date()) {
       });
 
       const pdfBase64 = await generarFacturaPdfBase64(resultado);
+      const tokens = { numero: resultado.factura.numero, cliente: linea.cliente_nombre };
+      const asunto = linea.auto_envio_asunto
+        ? conTokens(linea.auto_envio_asunto, tokens)
+        : `Factura #${resultado.factura.numero} - ${linea.cliente_nombre}`;
+      const cuerpo = linea.auto_envio_cuerpo
+        ? conTokens(linea.auto_envio_cuerpo, tokens)
+        : `Adjunto la factura #${resultado.factura.numero} de ${linea.cliente_nombre} en PDF.`;
       await enviarCorreo({
         destinatario: linea.auto_envio_destinatario,
-        asunto: `Factura #${resultado.factura.numero} - ${linea.cliente_nombre}`,
-        texto: `Adjunto la factura #${resultado.factura.numero} de ${linea.cliente_nombre} en PDF.`,
-        html: `<p>Adjunto la factura #${resultado.factura.numero} de ${linea.cliente_nombre} en PDF.</p>`,
+        asunto,
+        texto: cuerpo,
+        html: `<p>${cuerpo}</p>`,
         attachments: [{ nombre: `factura-${resultado.factura.numero}.pdf`, contentBase64: pdfBase64, contentType: 'application/pdf' }],
       });
 

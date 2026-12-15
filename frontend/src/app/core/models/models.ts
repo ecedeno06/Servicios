@@ -800,6 +800,10 @@ export interface FacturacionLinea {
   auto_envio_dia: number | null;
   auto_envio_destinatario: string | null;
   auto_envio_aplica_itbms: boolean;
+  // Admiten los tokens {{numero}} y {{cliente}}; vacios = texto por
+  // defecto ("Factura #N - Cliente" / "Adjunto la factura...").
+  auto_envio_asunto: string | null;
+  auto_envio_cuerpo: string | null;
   created_at: string;
   updated_at: string;
 }
